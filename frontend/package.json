@@ -1,0 +1,29 @@
+{
+  "name": "travel-book",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --test test/*.test.ts",
+    "world": "node scripts/build-world.mjs"
+  },
+  "devDependencies": {
+    "@types/d3-geo": "^3.1.1",
+    "@types/node": "^26.6.12",
+    "d3-geo": "^3.1.1",
+    "topojson-client": "^3.1.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "world-atlas": "^2.0.2"
+  },
+  "dependencies": {
+    "@fontsource/bagel-fat-one": "^6.0.1",
+    "@fontsource/familjen-grotesk": "^6.0.3",
+    "@fontsource/jersey-25": "^6.0.1",
+    "@fontsource/newsreader": "^6.0.3",
+    "@fontsource/overpass": "^6.0.2",
+    "@fontsource/reenie-beanie": "^6.0.0"
+  }
+}

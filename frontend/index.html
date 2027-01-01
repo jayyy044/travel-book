@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Travel Book</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 0 15 15' shape-rendering='crispEdges'%3E%3Cpath fill='%23f5450d' d='M3 0H8V1H9V2H10V3H11V8H10V10H9V12H8V13H7V15H4V13H3V12H2V10H1V8H0V3H1V2H2V1H3Z'/%3E%3Cpath fill='%23fff' d='M4 4H7V7H4Z'/%3E%3C/svg%3E">
+<script type="module" src="/src/main.ts"></script>
+</head>
+<body>
+<main id="home">
+  <canvas id="globe" aria-hidden="true"></canvas>
+  <svg id="lead" aria-hidden="true"><path id="ties"/><line pathLength="1"/></svg>
+  <div id="seas" aria-hidden="true"></div>
+  <div id="pins"></div>
+  <canvas id="genie" width="0" height="0" aria-hidden="true"></canvas>
+  <div id="zoom"><button id="zin" aria-label="Zoom in"></button><button id="zout" aria-label="Zoom out" disabled></button></div>
+  <aside id="desk">
+    <section><h2>Overview</h2><canvas id="mini" width="100" height="50" role="img" aria-label="Flat world map. Click to turn the globe there."></canvas></section>
+    <section><h2>Position</h2><dl><dt>Centre</dt><dd id="pc"></dd><dt>Pointer</dt><dd id="pp">off map</dd></dl></section>
+  </aside>
+  <nav id="list" class="panel" aria-label="Trips">
+    <div id="lbar" class="title"><button id="lfold" class="fold" aria-label="Trip list" aria-expanded="true"></button><b>Trips</b></div>
+    <ul id="trips" aria-label="Trips, oldest first"></ul>
+  </nav>
+  <section id="win" class="panel gone" aria-label="Trip">
+    <div id="bar" class="title"><button id="fold" class="fold" aria-label="Close trip and spin the globe"></button><b>Trip</b></div>
+    <div id="info"></div>
+  </section>
+  <p id="note">Sample trips and pictures</p>
+</main>
+</body>
+</html>
