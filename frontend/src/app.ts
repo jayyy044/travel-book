@@ -136,7 +136,7 @@ function settle(now: number) {
   if (S.zoom < 1.5) { if (n && S.zoom < 1.02) renderer.unfocus(); return false; }
   if (now - nudged < 180) return true;
   const fits = n && (n.country === selected() || S.free) && S.zoom / n.zoom < 1.35 && S.zoom / n.zoom > 0.75
-    && distance(n.at, centre()) < 0.9 * Math.asin(1 / S.zoom);
+    && distance(n.at, centre()) < 0.9 / S.zoom;
   if (!fits) renderer.focus(centre(), S.zoom, selected(), S.R);
   return false;
 }
@@ -156,8 +156,8 @@ function tick(now: number) {
   if (settle(now)) more = true;
 
   drawSky();
-  view.set(S.lon, S.lat);
-  renderer.draw(view.m, S.R * S.zoom, S.R, S.zoom, !S.free);
+  view.set(S.lon, S.lat, S.zoom);
+  renderer.draw(view.m, S.R, S.zoom, !S.free);
   const o = renderer.offset;
   globe.style.transform = `translate(${S.cx - o}px,${S.cy - o}px)`;
   placePins();
@@ -230,7 +230,8 @@ home.addEventListener('wheel', (e) => {
 }, { passive: false });
 home.addEventListener('dblclick', (e) => { if (onMap(e) && !S.busy) zoomAt(2, e.clientX, e.clientY); });
 
-$('zin').onclick = () => { if (!S.busy) zoomBy(2); };
+// with a trip open and in sight, zoom in on it rather than on the middle of the view
+$('zin').onclick = () => { if (!S.busy) zoomBy(2, !S.free && PLACES[S.active].up ? TRIPS[S.active].at : undefined); };
 zoomOut.onclick = () => { if (!S.busy) zoomBy(0.5); };
 $('mini').onclick = (e) => { if (!S.busy) glide(overviewAt(e), S.zoom, 900); };
 $('fold').onclick = $('bar').ondblclick = () => release();

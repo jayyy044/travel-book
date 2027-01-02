@@ -40,7 +40,7 @@ export const STACKS: { far: boolean; places: Place[] }[] = [];
 
 /** Works out zoom levels and stacks for the current globe size. */
 export function arrange() {
-  S.zoomMax = clamp(3400 / S.R, 6, 16);
+  S.zoomMax = clamp(2200 / S.R, 6, 9);
   STACKS.length = 0;
   const group = (places: Place[], scale: number, far: boolean) => {
     const left = new Set(places);

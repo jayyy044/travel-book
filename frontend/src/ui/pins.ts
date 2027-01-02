@@ -39,18 +39,18 @@ function show(el: HTMLElement, opacity: number, transform: string) {
 }
 
 export function placePins() {
-  const { cx, cy, R, zoom } = S, r = R * zoom, lens = zoom > 1.01;
+  const { cx, cy, R, zoom } = S;
   for (const { el, at } of seas) {
     const { x, y, z } = view.to(at);
-    const o = clamp((z - 0.45) * 4) * clamp(2 - zoom) * (lens ? clamp((R - 45 - Math.hypot(x, y) * r) / 20) : 1);
-    show(el, o, `translate(${cx + x * r}px,${cy - y * r}px) translate(-50%,-50%)`);
+    const o = clamp((z - 0.45) * 4) * clamp(2 - zoom);
+    show(el, o, `translate(${cx + x * R}px,${cy - y * R}px) translate(-50%,-50%)`);
   }
 
   // places in a stack are pushed down until they clear each other, then the stack is centred again
   for (const { far, places } of STACKS) {
     let last = -Infinity, moved = 0;
     for (const p of places) {
-      const y = cy - view.to(p.at).y * r, to = Math.max(y, last + 32 * S.u);
+      const y = cy - view.to(p.at).y * R, to = Math.max(y, last + 32 * S.u);
       p.dy = to - y; moved += p.dy; last = to;
     }
     for (const p of places) p.dy = (p.dy - moved / places.length) * (far ? clamp(2 - zoom) : 1);
@@ -58,9 +58,9 @@ export function placePins() {
 
   let d = '';
   for (const p of PLACES) {
-    const { x, y, z } = view.to(p.at), X = cx + x * r, Y = cy - y * r + p.dy, out = Math.hypot(X - cx, Y - cy);
+    const { x, y, z } = view.to(p.at), X = cx + x * R, Y = cy - y * R + p.dy, out = Math.hypot(X - cx, Y - cy);
     const part = p.trip < 0 ? 1 - split(p.country) : many(p.country) ? split(p.country) : 1;
-    const o = clamp((z - 0.08) * 6) * part * (lens ? clamp((R - out) / 16) : 1);
+    const o = clamp((z - 0.08) * 6) * part;
     const on = !S.free && (p.trip < 0 ? p.country.trips.includes(S.active) : p.trip === S.active);
     show(p.el, o, `translate(${X}px,${Y}px)`);
     p.el.classList.toggle('on', on);
@@ -70,7 +70,7 @@ export function placePins() {
     const pull = Math.min(1, R / (out || 1));
     p.x = cx + (X - cx) * pull; p.y = cy + (Y - cy) * pull; p.up = z > 0.23 && out < R;
     if (Math.abs(p.dy) > 3 && o > 0.5) d += `M${X} ${Y}V${Y - p.dy}m-3-3h6v6h-6z`;
-    if (p.trip === S.active && p.trip >= 0) tether(X, Y, z > 0.12 && (!lens || out < R - 8) && !flying());
+    if (p.trip === S.active && p.trip >= 0) tether(X, Y, z > 0.12 && !flying());
   }
   if (d !== tied) ties.setAttribute('d', tied = d);
   lead.classList.toggle('used', !!d || $('home').classList.contains('show'));

@@ -15,7 +15,7 @@ export const aim = { x: 0, y: 0, on: false };
 const kind = new Uint8Array(W * H), image = x.createImageData(W, H), ink = new Uint32Array(image.data.buffer);
 const ink32 = (r: number, g: number, b: number) => (0xff000000 | b << 16 | g << 8 | r) >>> 0;
 // sea, land, visited, chosen: first as the globe shows them, then dimmed for the far side
-const INKS = [[61, 138, 161], [245, 247, 244], [246, 190, 198], [201, 160, 220]];
+const INKS = [[61, 138, 161], [245, 247, 244], [238, 162, 175], [201, 160, 220]];
 const NEAR = INKS.map(([r, g, b]) => ink32(r, g, b)), BACK = INKS.map(([r, g, b]) => ink32(r * 0.5 + 8, g * 0.5 + 14, b * 0.5 + 44));
 let ready = false, drawn = '';
 
@@ -40,7 +40,7 @@ export function drawOverview() {
   if (ready && now !== drawn) {
     drawn = now;
     // the part of the world the globe is showing is lit, the rest is in the dark
-    const RAD = Math.PI / 180, sin = Math.sin(-S.lat * RAD), cos = Math.cos(S.lat * RAD), reach = Math.sqrt(1 - clamp(1 / S.zoom, 0.36, 1) ** 2); // never too small to see
+    const RAD = Math.PI / 180, sin = Math.sin(-S.lat * RAD), cos = Math.cos(S.lat * RAD), reach = Math.cos(Math.PI / 2 / Math.min(S.zoom, 5)); // never too small to see
     const chosen = S.free ? -1 : COUNTRIES.indexOf(countryOf(S.active)) + 2;
     for (let Y = 0, k = 0; Y < H; Y++) {
       const lat = (NORTH - (Y + 0.5) * STEP) * RAD, a = Math.sin(lat) * sin, b = Math.cos(lat) * cos;
@@ -58,7 +58,7 @@ export function drawOverview() {
     dots(5, () => '#15246e'); dots(3, () => '#f5450d');
   }
   say(centre, format(-((S.lon % 360 + 540) % 360 - 180), -S.lat));
-  const r = S.R * S.zoom, hit = aim.on && Math.hypot(aim.x - S.cx, aim.y - S.cy) < S.R && view.from((aim.x - S.cx) / r, (S.cy - aim.y) / r);
+  const r = S.R, hit = aim.on && Math.hypot(aim.x - S.cx, aim.y - S.cy) < S.R && view.from((aim.x - S.cx) / r, (S.cy - aim.y) / r);
   say(pointer, hit ? format(view.lon, view.lat) : 'off map');
 }
 

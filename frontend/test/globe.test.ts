@@ -23,6 +23,15 @@ test('turning the globe matches d3-geo, both ways', () => {
   assert.equal(new Turn().set(0, 0).from(0.9, 0.9), false);
 });
 
+test('zoomed in, places and screen still match both ways, and the view stays on the ball', () => {
+  const t = new Turn();
+  for (const zoom of [1.001, 2, 7]) for (const [x, y] of [[0, 0], [0.3, -0.2], [-0.6, 0.7], [0, 0.99]]) {
+    t.set(-137, -35, zoom); assert.ok(t.from(x, y));
+    t.to([t.lon, t.lat]); near(t.x, x, 1e-3); near(t.y, y, 1e-3); near(t.z, Math.sqrt(1 - x * x - y * y), 1e-2);
+  }
+  t.set(0, 0, 4).to([60, 0]); assert.ok(t.z < 0 && Math.hypot(t.x, t.y) < 1.0001, 'out of view');
+});
+
 test('distance and middle match d3-geo', () => {
   for (const a of places) for (const b of places) near(distance(a, b), geoDistance(a, b));
   const ps = places.slice(2, 3).concat([[139.69, 35.69], [135.5, 34.69]]), c = geoCentroid({ type: 'MultiPoint', coordinates: ps });

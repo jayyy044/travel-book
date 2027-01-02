@@ -58,7 +58,7 @@ export class Renderer {
       gl.deleteShader(s);
     }
     gl.linkProgram(program); gl.useProgram(program);
-    for (const k of ['half_', 'R', 'lens', 'dpr', 'ink', 'lit_', 'nearOn', 'turn', 'nearAt', 'map', 'chosen', 'near']) this.at[k] = gl.getUniformLocation(program, k);
+    for (const k of ['half_', 'zoom', 'lens', 'dpr', 'ink', 'lit_', 'nearOn', 'turn', 'nearAt', 'map', 'chosen', 'near']) this.at[k] = gl.getUniformLocation(program, k);
     gl.uniform1i(this.at.map!, 0); gl.uniform1i(this.at.chosen!, 1); gl.uniform1i(this.at.near!, 2);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   }
@@ -101,10 +101,10 @@ export class Renderer {
   focus(at: LonLat, zoom: number, country: string, radius: number) {
     const { gl, world } = this;
     if (!gl || !world) return;
-    const px = this.half < 500 ? 2048 : 3072, seen = 2 * Math.asin(1 / zoom) * 180 / Math.PI;
-    const span = Math.min(150, seen * 2.2 / Math.max(0.3, Math.cos(at[1] * Math.PI / 180)));
+    const px = this.half < 500 ? 2048 : 3072, seen = 180 / zoom;
+    const span = Math.min(150, seen * 1.4 / Math.max(0.3, Math.cos(at[1] * Math.PI / 180)));
     const css = px / span / (radius * zoom * Math.PI / 180);
-    this.close = this.sheet(2, this.close, px, px, gl.RGB565, false);
+    this.close = this.sheet(2, this.close, px, px, gl.RGB565, true);
     this.paint(this.close, centred(at, span, px), 1.7 * css, 1.3 * css, country);
     this.near = { at, zoom, span, country };
   }
@@ -122,7 +122,7 @@ export class Renderer {
     if (old) gl.deleteTexture(old.texture);
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texStorage2D(gl.TEXTURE_2D, mips ? Math.log2(w) + 1 : 1, format, w, h);
+    gl.texStorage2D(gl.TEXTURE_2D, mips ? Math.floor(Math.log2(w)) + 1 : 1, format, w, h);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return { texture, w, h, mips };
@@ -156,13 +156,13 @@ export class Renderer {
     canvas.width = canvas.height = 0; // hand the pixels back now, not at the next clean-up
   }
 
-  /** `R` is the globe's radius, `lens` the circle it is seen through; they match until you zoom in. */
-  draw(turn: Float32Array, R: number, lens: number, zoom: number, selected: boolean) {
+  /** `lens` is the radius of the ball on screen. */
+  draw(turn: Float32Array, lens: number, zoom: number, selected: boolean) {
     const { gl, at, near } = this;
     if (!gl || gl.isContextLost()) return;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.uniform1f(at.half_!, this.half); gl.uniform1f(at.dpr!, this.dpr); gl.uniform1f(at.ink!, this.ink);
-    gl.uniform1f(at.R!, R); gl.uniform1f(at.lens!, lens);
+    gl.uniform1f(at.zoom!, zoom); gl.uniform1f(at.lens!, lens);
     gl.uniform1f(at.lit_!, selected && this.active ? 1 : 0);
     gl.uniformMatrix3fv(at.turn!, false, turn);
     gl.uniform1f(at.nearOn!, near ? clamp((zoom / near.zoom - 0.4) / 0.35) : 0);

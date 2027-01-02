@@ -41,13 +41,14 @@ export function flyTo(i: number, ms: number, closer = false, done?: () => void) 
   else glide([lon + (narrow() ? 0 : 8), lat * 0.62 - 4], closer ? 1.7 : 1, ms, done);
 }
 
-const most = () => S.zoomMax * 1.6;
-export const zoomBy = (f: number) => glide([-S.lon, -S.lat], clamp((flight?.zoom ?? S.zoom) * f, 1, most()), 450);
+const most = () => S.zoomMax * 1.3;
+/** Zooms by a step, towards a place if one is given. */
+export const zoomBy = (f: number, at: LonLat = [-S.lon, -S.lat]) => glide(at, clamp((flight?.zoom ?? S.zoom) * f, 1, most()), 450);
 
 const probe = new Turn();
 /** Zooms while keeping the spot under the pointer where it is. */
 export function zoomAt(f: number, x: number, y: number) {
-  const look = () => probe.set(S.lon, S.lat).from((x - S.cx) / (S.R * S.zoom), (S.cy - y) / (S.R * S.zoom), 0.9);
+  const look = () => probe.set(S.lon, S.lat, S.zoom).from((x - S.cx) / S.R, (S.cy - y) / S.R, 0.9);
   const before = look(), lon = probe.lon, lat = probe.lat;
   stop();
   S.zoom = clamp(S.zoom * f, 1, most());
