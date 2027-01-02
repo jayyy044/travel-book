@@ -20,8 +20,8 @@ export function fill(open: () => void) {
   win.ariaLabel = t.name;
   $('info').innerHTML = `<h1${t.name.length > 11 ? ' class="long"' : ''}>${esc(t.name)}</h1>
     <div id="facts"><div class="x"><canvas id="spot" width="72" height="48" role="img" aria-label="Map of ${esc(t.country)} with ${esc(t.name)} marked"></canvas><p>${format(...t.at)}</p></div>
-      <div><h2>${esc(t.country)}</h2><p>${esc(t.when)}</p>
-      <ul id="crew" class="x" aria-label="Who added photos">${names.slice(0, CREW).map((who) => `<li><i style="background:${PEOPLE[who] ?? '#15246e'}" aria-hidden="true">${esc(who[0] ?? '')}</i><span>${esc(who)}</span></li>`).join('')}${names.length > CREW ? `<li>+${names.length - CREW}</li>` : ''}</ul></div></div>
+      <div><h2>${esc(t.country)}</h2><p>${esc(t.when)}</p></div></div>
+    <ul id="crew" class="x" aria-label="Who added photos">${names.slice(0, CREW).map((who) => `<li><i style="background:${PEOPLE[who] ?? '#15246e'}" aria-hidden="true">${esc(who[0] ?? '')}</i><span>${esc(who)}</span></li>`).join('')}${names.length > CREW ? `<li>+${names.length - CREW}</li>` : ''}</ul>
     <button id="go"><span>Open scrapbook</span><small>${n ? `${n} photo${n > 1 ? 's' : ''}` : 'empty'}</small></button>`;
   $('go').onclick = open;
   drawSpot();

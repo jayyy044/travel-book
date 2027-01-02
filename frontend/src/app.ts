@@ -4,6 +4,7 @@ import { TRIPS } from './data/trips.ts';
 import { $, calm, density, ease, narrow, small, warn, wide } from './dom.ts';
 import { clamp, distance, type LonLat } from './globe/geo.ts';
 import { Renderer } from './globe/renderer.ts';
+import { drawSky } from './globe/sky.ts';
 import { World } from './globe/world.ts';
 import { arrange, COUNTRIES, countryOf, PLACES, type Country } from './places.ts';
 import { onWake, redraw, S, view } from './state.ts';
@@ -31,12 +32,12 @@ function mark(i: number) {
 }
 
 /** Selects a trip: the globe turns to it and its window pours out. */
-function pick(i: number, fromPin = false) {
+function pick(i: number) {
   if (S.busy || S.inBook) return;
   const fresh = S.free || i !== S.active, old = fresh ? snap() : null, back = turnBack(i);
   if (fresh) mark(i);
-  if (fresh && !back) unfold(fromPin, old);
-  flyTo(i, 1300);
+  if (fresh && !back) unfold(old);
+  flyTo(i, 700);
 }
 
 /** Closes the trip: the globe goes back to the middle and turns. `stay` keeps the view for whoever moves it next. */
@@ -47,7 +48,7 @@ function release(stay = false) {
   stop(); markRow();
   if (!stay) {
     focusRow(S.active);
-    if (S.zoom > 1.02) glide([-S.lon, -S.lat * 0.5], 1, 1000);
+    if (S.zoom > 1.02) glide([-S.lon, -S.lat * 0.5], 1, 700);
   }
   redraw();
 }
@@ -58,7 +59,7 @@ function enter(c: Country) {
   if (!S.free && countryOf(S.active) !== c) release(true);
   S.over = false;
   unroll(c);
-  glide(c.at, c.zoom, 1300);
+  glide(c.at, c.zoom, 800);
 }
 
 async function openTrip(i: number, from: HTMLElement) {
@@ -68,7 +69,7 @@ async function openTrip(i: number, from: HTMLElement) {
   // the scrapbook and its fonts load the first time one is opened
   const book = import('./book/book.ts');
   try {
-    await Promise.all([book, new Promise<void>((done) => flyTo(i, 950, true, done))]);
+    await Promise.all([book, new Promise<void>((done) => flyTo(i, 550, true, done))]);
     (await book).openBook(i, PLACES[i].x, PLACES[i].y, () => {
       fill(() => openTrip(i, $('go'))); refit(); // photos may have been added
       flyTo(i, 800, false, () => { S.busy = false; });
@@ -147,13 +148,14 @@ function tick(now: number) {
   let more = false;
   const to = S.free ? 0 : 1;
   if (S.dock !== to) {
-    S.dock = calm ? to : clamp(S.dock + (to ? dt : -dt) / 800);
+    S.dock = calm ? to : clamp(S.dock + (to ? dt : -dt) / 450);
     seat(); more = true;
   }
   if (slid < 1) { slid = Math.min(1, slid + dt / 350); seat(); more = true; }
   if (step(now, dt)) more = true;
   if (settle(now)) more = true;
 
+  drawSky();
   view.set(S.lon, S.lat);
   renderer.draw(view.m, S.R * S.zoom, S.R, S.zoom, !S.free);
   const o = renderer.offset;
@@ -172,7 +174,7 @@ onWake(() => { frame ||= requestAnimationFrame(tick); });
 /* ---------- input ---------- */
 
 buildPins(
-  (p) => { if (p.trip < 0) enter(p.country); else if (S.free || p.trip !== S.active) pick(p.trip, true); else openTrip(p.trip, p.el); },
+  (p) => { if (p.trip < 0) enter(p.country); else if (S.free || p.trip !== S.active) pick(p.trip); else openTrip(p.trip, p.el); },
   (p) => { if (p.trip >= 0) pick(p.trip); },
 );
 listen(

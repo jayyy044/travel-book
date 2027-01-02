@@ -13,8 +13,6 @@ let prepare: (at: LonLat, zoom: number) => void = () => {};
 export const onPrepare = (f: typeof prepare) => { prepare = f; };
 
 export const flying = () => !!flight;
-/** 0 to 1, or 1 when not flying. */
-export const progress = () => (flight ? clamp((performance.now() - flight.start) / flight.ms) : 1);
 export function stop() { flight = null; S.spinLon = S.spinLat = 0; }
 
 /** Turns first when zooming in, pulls back first when zooming out, and rises over the globe between two close-ups. */

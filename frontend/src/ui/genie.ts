@@ -1,4 +1,4 @@
-import { flying, progress } from '../camera.ts';
+import { flying } from '../camera.ts';
 import { $, calm, density, smooth } from '../dom.ts';
 import { clamp } from '../globe/geo.ts';
 import { PLACES } from '../places.ts';
@@ -13,7 +13,7 @@ type Pour = { trip: number; picture: Picture; open: boolean; ms: number; /** 0 o
 const canvas = $<HTMLCanvasElement>('genie'), g = canvas.getContext('2d')!;
 let pour: Pour | null = null;
 /** A window that should pour out once its place has come round. */
-let waiting: { trip: number; now: boolean } | null = null;
+let waiting: { trip: number } | null = null;
 
 const NAVY = '#15246e', PAPER = '#f5f7f4';
 
@@ -90,12 +90,12 @@ function rest() { drop(pour?.picture); pour = null; canvas.width = canvas.height
 export const snap = () => (shut() || calm ? null : { trip: S.active, picture: picture() });
 export type Snap = ReturnType<typeof snap>;
 
-/** Pours the window out of the selected place, first sending the old one home. `now`: the place is already in view. */
-export function unfold(now: boolean, old: Snap) {
+/** Pours the window out of the selected place as soon as it is in view, first sending the old one home. */
+export function unfold(old: Snap) {
   if (calm) return setShut(false);
   setShut(true);
-  waiting = { trip: S.active, now };
-  if (old) begin(old.trip, old.picture, false, 300);
+  waiting = { trip: S.active };
+  if (old) begin(old.trip, old.picture, false, 140);
   else if (pour?.open) { pour.open = false; pour.then = undefined; } // picked again before the last one was out
   redraw();
 }
@@ -105,7 +105,7 @@ export function fold() {
   const old = snap();
   waiting = null;
   setShut(true);
-  if (pour) { pour.open = false; pour.ms = 660; pour.then = undefined; } else if (old) begin(old.trip, old.picture, false, 660);
+  if (pour) { pour.open = false; pour.ms = 340; pour.then = undefined; } else if (old) begin(old.trip, old.picture, false, 340);
 }
 
 /** Turns a closing window round if it belongs to this trip. */
@@ -123,9 +123,9 @@ export function finish() {
 
 /** Moves one frame on. Returns whether there is more to come. */
 export function stepGenie(dt: number) {
-  if (waiting && !pour && PLACES[waiting.trip].up && (!flying() || (waiting.now && S.zoom < 1.05) || progress() > (S.zoom > 1.05 ? 0.8 : 0.5))) {
+  if (waiting && !pour && PLACES[waiting.trip].up) {
     const { trip } = waiting; waiting = null;
-    begin(trip, picture(), true, 780, () => setShut(false));
+    begin(trip, picture(), true, 340, () => setShut(false));
   }
   // the turn was cut short, so its place may never come round: show the window without the show
   if (waiting && !pour && !flying()) { waiting = null; setShut(false); }

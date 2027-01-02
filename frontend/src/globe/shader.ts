@@ -29,7 +29,7 @@ void main(){
   vec2 q=(gl_FragCoord.xy-half_)/dpr;            // CSS pixels from the middle, y up
   float r=length(q),e=.75/dpr;
   float inside=1.-smoothstep(-e,e,r-lens+e);
-  if(inside<=0.){o=vec4(NAVY,1.)*ticks(q,r);return;}
+  if(inside<=0.){o=vec4(PAPER,1.)*ticks(q,r);return;}
   vec2 p=q/R;float d=min(length(p),1.),z=sqrt(1.-d*d);
   vec3 v=vec3(p,z),g=v*turn;                      // g: the same point with the globe standing still
   float lat=asin(clamp(g.z,-1.,1.)),lon=atan(g.y,g.x);
