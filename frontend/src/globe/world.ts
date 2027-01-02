@@ -40,6 +40,17 @@ export class World {
     return best;
   }
 
+  /** Middle and size, in degrees, of a country's biggest piece. */
+  middle(country: string): { at: LonLat; size: number } {
+    const [from, to] = this.header.countries[country];
+    let at: LonLat = [0, 0], size = 0;
+    for (let p = from; p < to; p++) {
+      const [w, s, e, n] = this.boxes.subarray(p * 4, p * 4 + 4), a = (e - w) * LON, b = (n - s) * LAT;
+      if (Math.max(a, b) > size) { size = Math.max(a, b); at = [(w + e) / 2 * LON, (s + n) / 2 * LAT]; }
+    }
+    return { at, size };
+  }
+
   /** Adds outlines to a path. Skips whatever cannot show, and points too close together to matter. */
   trace(x: Path, what: 'coast' | 'border' | 'land' | { country: string }, win: Window, close: boolean) {
     const range = typeof what === 'string' ? this.header[what] : this.header.countries[what.country];

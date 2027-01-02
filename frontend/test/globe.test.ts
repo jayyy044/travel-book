@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { geoCentroid, geoDistance, geoRotation } from 'd3-geo';
 import { Turn, distance, middle, turn, TILT, type LonLat } from '../src/globe/geo.ts';
 import { World } from '../src/globe/world.ts';
+import { CITIES } from '../src/data/cities.ts';
 import { TRIPS } from '../src/data/trips.ts';
 
 const near = (a: number, b: number, e = 1e-4) => assert.ok(Math.abs(a - b) < e, `${a} is not ${b}`);
@@ -66,6 +67,7 @@ test('the map file puts land and sea in the right places at every zoom', () => {
 
 test('every trip country exists on the map, and trips run oldest to newest', () => {
   for (const t of TRIPS) assert.ok(world.has(t.country), t.country);
+  for (const [name, country] of CITIES) assert.ok(world.has(country), `${name}: ${country}`);
   const when = TRIPS.map((t) => Date.parse(`1 ${t.when}`));
   assert.deepEqual(when, [...when].sort((a, b) => a - b));
 });

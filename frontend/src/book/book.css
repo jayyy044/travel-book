@@ -38,6 +38,7 @@
 .hand{position:absolute;font:400 max(1.25rem,7.2cqw)/.95 var(--hand)}
 .cover h2,.first h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .first h2{position:absolute;left:8cqw;top:8cqw;width:60cqw;font:400 11.4cqw/.98 var(--fat);overflow-wrap:anywhere}
+.first h2.long{font-size:8.6cqw}
 .stamp{position:absolute;right:7cqw;top:8cqw;width:21cqw;height:26cqw;rotate:5deg;padding:1.8cqw;background:radial-gradient(circle,transparent 1cqw,#fff 1.05cqw) -1.3cqw -1.3cqw/2.6cqw 2.6cqw;}
 .stamp::before{content:"";position:absolute;inset:1.1cqw;background:#fff}
 .stamp img{position:relative;width:100%;height:100%;object-fit:cover;display:block}

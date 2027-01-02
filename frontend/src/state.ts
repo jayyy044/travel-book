@@ -17,6 +17,8 @@ export const S = {
   dragging: false, over: false,
   /** A scrapbook is opening or closing; a scrapbook is open. */
   busy: false, inBook: false,
+  /** A new place is being added. */
+  adding: false,
 };
 
 export const view = new Turn();

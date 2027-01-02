@@ -146,7 +146,7 @@ export class Renderer {
       if (only) draw({ country }, '#f00');
       else {
         draw('land', '#f00');
-        for (const c of this.visited) draw({ country: c }, sheet === this.map || c === country ? '#00f' : '#000080');
+        for (const c of new Set(country ? [...this.visited, country] : this.visited)) draw({ country: c }, sheet === this.map || c === country ? '#00f' : '#000080');
         draw('coast', '#0f0', coast); draw('border', '#060', border);
       }
       if (only) gl.texSubImage2D(gl.TEXTURE_2D, 0, tx, ty, gl.RED, gl.UNSIGNED_BYTE, canvas);

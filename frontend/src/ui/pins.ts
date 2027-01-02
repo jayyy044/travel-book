@@ -20,6 +20,7 @@ const lead = $('lead');
 let tied = '';
 
 export function buildPins(click: (p: (typeof PLACES)[number]) => void, focus: (p: (typeof PLACES)[number]) => void) {
+  $('pins').replaceChildren();
   for (const p of PLACES) {
     p.el.className = 'pin';
     p.el.innerHTML = `<i></i><span>${esc(p.name)}</span>`;

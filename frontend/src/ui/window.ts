@@ -15,7 +15,7 @@ export const box = (): [x: number, y: number, w: number, h: number] => [win.offs
 
 const CREW = 6;
 export function fill(open: () => void) {
-  const t = TRIPS[S.active], names = [...new Set([...t.photos.map((p) => p[3]), ...t.added.map((p) => p.who)])];
+  const t = TRIPS[S.active], names = [...new Set([...(t.people ?? []), ...t.photos.map((p) => p[3]), ...(t.people ? [] : t.added.map((p) => p.who))])];
   const n = t.photos.length + t.added.length;
   win.ariaLabel = t.name;
   $('info').innerHTML = `<h1${t.name.length > 11 ? ' class="long"' : ''}>${esc(t.name)}</h1>
@@ -23,7 +23,7 @@ export function fill(open: () => void) {
       <div><h2>${esc(t.country)}</h2><p>${esc(t.when)}</p></div></div>
     <ul id="crew" class="x" aria-label="Who added photos">${names.slice(0, CREW).map((who) => `<li><i style="background:${PEOPLE[who] ?? '#15246e'}" aria-hidden="true">${esc(who[0] ?? '')}</i><span>${esc(who)}</span></li>`).join('')}${names.length > CREW ? `<li>+${names.length - CREW}</li>` : ''}</ul>
     <button id="go"><span>Open scrapbook</span><small>${n ? `${n} photo${n > 1 ? 's' : ''}` : 'empty'}</small></button>`;
-  $('go').onclick = open;
+  $('go').onclick = () => { if (!shut()) open(); }; // not while the window is away
   drawSpot();
 }
 

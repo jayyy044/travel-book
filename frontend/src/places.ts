@@ -19,21 +19,25 @@ export type Country = {
 };
 
 /** In order of first visit. */
-export const COUNTRIES: Country[] = [...new Set(TRIPS.map((t) => t.country))].map((name) => {
-  const trips = TRIPS.flatMap((t, i) => (t.country === name ? [i] : []));
-  const at = middle(trips.map((i) => TRIPS[i].at));
-  return { name, trips, at, spread: Math.max(0.001, ...trips.map((i) => distance(at, TRIPS[i].at))), zoom: 1 };
-});
+export const COUNTRIES: Country[] = [];
 export const many = (c: Country) => c.trips.length > 1;
 export const countryOf = (trip: number) => COUNTRIES.find((c) => c.trips.includes(trip))!;
 
 const place = (name: string, at: LonLat, trip: number, country: Country): Place =>
   ({ name, at, trip, country, el: document.createElement('button'), x: 0, y: 0, up: false, dy: 0 });
 /** One per trip, in the same order, then one per country with several places. */
-export const PLACES: Place[] = [
-  ...TRIPS.map((t, i) => place(t.name, t.at, i, countryOf(i))),
-  ...COUNTRIES.filter(many).map((c) => place(c.name, c.at, -1, c)),
-];
+export const PLACES: Place[] = [];
+
+/** Sorts the trips into countries and pins. Again after a trip is added. */
+export function sort() {
+  COUNTRIES.splice(0, Infinity, ...[...new Set(TRIPS.map((t) => t.country))].map((name) => {
+    const trips = TRIPS.flatMap((t, i) => (t.country === name ? [i] : []));
+    const at = middle(trips.map((i) => TRIPS[i].at));
+    return { name, trips, at, spread: Math.max(0.001, ...trips.map((i) => distance(at, TRIPS[i].at))), zoom: 1 };
+  }));
+  PLACES.splice(0, Infinity, ...TRIPS.map((t, i) => place(t.name, t.at, i, countryOf(i))), ...COUNTRIES.filter(many).map((c) => place(c.name, c.at, -1, c)));
+}
+sort();
 
 /** Pins too close to tell apart, north to south. `far` ones are seen on the whole globe, the rest close up. */
 export const STACKS: { far: boolean; places: Place[] }[] = [];

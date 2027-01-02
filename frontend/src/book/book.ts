@@ -5,6 +5,7 @@ import '@fontsource/familjen-grotesk/700.css';
 import '@fontsource/reenie-beanie/400.css';
 import './book.css';
 import { PEOPLE, TRIPS, type Photo, type Trip } from '../data/trips.ts';
+import { shrink } from '../photo.ts';
 import { $, calm, esc, narrow } from '../dom.ts';
 import { S } from '../state.ts';
 import { scene } from './scenes.ts';
@@ -53,11 +54,12 @@ function build() {
   const t = trip;
   const pages = [
     `<div class="plate">${plain(3)}</div><h2>${esc(t.name)}</h2>`,
-    `<h2>${esc(t.name)}, ${esc(t.country)}</h2>${hand(t.when, 8, 42, 55, -2)}${photos.length ? `<div class="stamp">${plain(6)}</div>` : ''}${postmark(t.stamp)}${picture(0, 12, 56, 72, 1.28, -2.5)}`,
+    `<h2${`${t.name} ${t.country}`.split(' ').some((w) => w.length > 10) ? ' class="long"' : ''}>${esc(t.name)}, ${esc(t.country)}</h2>${hand(t.when, 8, 42, 55, -2)}${photos.length ? `<div class="stamp">${plain(6)}</div>` : ''}${postmark(t.stamp)}${picture(0, 12, 56, 72, 1.28, -2.5)}`,
     picture(1, 5, 7, 54, 1.3, -3) + picture(2, 48, 61, 46, 1, 3) + picture(3, 5, 76, 44, 1.25, -2) + hand(t.side, 65, 13, 30, 4),
     picture(4, 7, 7, 60, 1, 2) + hand(t.note, 71, 20, 25, -3) + picture(5, 34, 80, 58, 1.5, -3),
     `${picture(6, 28, 7, 64, 1.4, 2.5)}${picture(7, 7, 65, 54, 1.02, -3)}<div class="ticket"><b>${esc(t.ticket[0])}</b>${esc(t.ticket[1])}<br>${esc(t.ticket[2])}</div>`,
   ];
+  if (!photos.length) pages.length = 2; // nothing to lay out yet: go straight to the page that asks for some
   for (let n = FIXED; n < photos.length; n += 3) {
     pages.push(n + 1 === photos.length ? picture(n, 11, 24, 76, 1, -2)
       : picture(n, 5, 7, 54, 1.3, -3) + picture(n + 1, 48, 61, 46, 1, 3) + picture(n + 2, 5, 76, 44, 1.25, -2));
@@ -123,8 +125,9 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, calm ? 0 : ms));
 /** Opens a trip's scrapbook out of a point on screen. `done` runs once it has closed again. */
 export async function openBook(i: number, x: number, y: number, done: () => void) {
   trip = TRIPS[i]; only = null; closed = done;
+  const samples = TRIPS.filter((t) => t.photos.length); // counted alone, so adding a place does not redraw their pictures
   // sample pictures are drawn now and dropped on closing
-  photos = [...trip.photos.map(([kind, lit, caption, by, people], j) => ({ src: scene(kind, lit, people, (TRIPS.length - 1 - i) * 10 + j + 1), caption, who: by })), ...trip.added];
+  photos = [...trip.photos.map(([kind, lit, caption, by, people], j) => ({ src: scene(kind, lit, people, (samples.length - 1 - samples.indexOf(trip)) * 10 + j + 1), caption, who: by })), ...trip.added];
   page = 0; build();
   for (const k of ['bg', 'cover', 'paper', 'tape'] as const) book.style.setProperty(`--${k}`, trip[k]);
   book.style.setProperty('--ox', `${x}px`); book.style.setProperty('--oy', `${y}px`);
@@ -151,25 +154,6 @@ async function close() {
 }
 
 /* ---------- adding photos ---------- */
-
-const LONGEST = 1600;
-/** Null for a file that is not a readable picture. Otherwise shrinks a photo to what the scrapbook can show: a phone photo takes about 48 MB once opened at full size. */
-async function shrink(file: File): Promise<Blob | null> {
-  try {
-    const full = await createImageBitmap(file), k = LONGEST / Math.max(full.width, full.height);
-    if (k >= 1) { full.close(); return file; }
-    const c = new OffscreenCanvas(Math.round(full.width * k), Math.round(full.height * k)), x = c.getContext('2d')!;
-    x.imageSmoothingQuality = 'high';
-    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); // JPEG (Safari cannot write WebP) has no transparency
-    x.drawImage(full, 0, 0, c.width, c.height);
-    full.close();
-    return await c.convertToBlob({ type: 'image/jpeg', quality: 0.86 });
-  } catch { // a broken file, or a kind such as SVG that only an <img> can open
-    const img = new Image(), url = URL.createObjectURL(file);
-    img.src = url;
-    try { await img.decode(); return file; } catch { return null; } finally { URL.revokeObjectURL(url); }
-  }
-}
 
 async function add(list: Iterable<File>) {
   const t = trip, all = [...list];

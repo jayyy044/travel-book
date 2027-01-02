@@ -13,6 +13,8 @@ export type Trip = {
   photos: SamplePhoto[];
   /** Photos added in this visit. Nothing is uploaded yet, so they are gone after a reload. */
   added: Photo[];
+  /** Who went, if said. Otherwise whoever added photos. */
+  people?: string[];
 };
 
 export const PEOPLE: Record<string, string> = { Maya: '#d6336c', Theo: '#1f7a5c', Priya: '#7a3fc0', Sam: '#d9640a' };

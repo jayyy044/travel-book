@@ -6,10 +6,11 @@ import { clamp, distance, type LonLat } from './globe/geo.ts';
 import { Renderer } from './globe/renderer.ts';
 import { drawSky } from './globe/sky.ts';
 import { World } from './globe/world.ts';
-import { arrange, COUNTRIES, countryOf, PLACES, type Country } from './places.ts';
+import { arrange, COUNTRIES, countryOf, PLACES, sort, type Country } from './places.ts';
 import { onWake, redraw, S, view } from './state.ts';
+import { begin, cancel, draft, placeDraft, ready, seatCard, setup, tapped } from './ui/add.ts';
 import { finish, fold, snap, stepGenie, turnBack, unfold } from './ui/genie.ts';
-import { focusRow, listen, markRow, roll, rowHasFocus, unroll } from './ui/list.ts';
+import { focusRow, listen, markRow, roll, rowHasFocus, unroll, write } from './ui/list.ts';
 import { aim, drawOverview, flatten, overviewAt } from './ui/overview.ts';
 import { buildPins, placePins } from './ui/pins.ts';
 import { chart } from './ui/spot.ts';
@@ -20,7 +21,7 @@ const zoomOut = $<HTMLButtonElement>('zout');
 
 /* ---------- choosing ---------- */
 
-const selected = () => (S.free ? '' : TRIPS[S.active].country);
+const selected = () => draft.country || (S.free ? '' : TRIPS[S.active].country);
 
 function mark(i: number) {
   S.active = i; S.free = false;
@@ -33,6 +34,7 @@ function mark(i: number) {
 
 /** Selects a trip: the globe turns to it and its window pours out. */
 function pick(i: number) {
+  cancel();
   if (S.busy || S.inBook) return;
   const fresh = S.free || i !== S.active, old = fresh ? snap() : null, back = turnBack(i);
   if (fresh) mark(i);
@@ -55,6 +57,7 @@ function release(stay = false) {
 
 /** Goes close enough to see a country's places. */
 function enter(c: Country) {
+  cancel();
   if (S.busy || S.inBook) return;
   if (!S.free && countryOf(S.active) !== c) release(true);
   S.over = false;
@@ -87,11 +90,25 @@ async function openTrip(i: number, from: HTMLElement) {
 
 type Seat = [cx: number, cy: number, R: number];
 /** When the side panels come or go the globe slides over instead of jumping: how far, and how much of it is done. */
-let slip = 0, slid = 1, paneled = false;
+let slip: Seat = [0, 0, 0], slid = 1, paneled = false;
 let docked: Seat = [0, 0, 1], middle: Seat = [0, 0, 1];
 function seat() {
-  const k = ease(S.dock), at = (n: 0 | 1 | 2) => middle[n] + (docked[n] - middle[n]) * k;
-  S.cx = at(0) + slip * (1 - ease(slid)); S.cy = at(1); S.R = at(2);
+  const k = ease(S.dock), left = 1 - ease(slid), at = (n: 0 | 1 | 2) => middle[n] + (docked[n] - middle[n]) * k + slip[n] * left;
+  S.cx = at(0); S.cy = at(1); S.R = at(2);
+}
+
+/** On a phone: the room over whatever sits along the bottom. */
+function above(): Seat {
+  const h = Math.max(140, S.H - (S.adding ? $('new').offsetHeight + 96 : 266));
+  return [S.W / 2, 72 + h / 2, Math.min(S.W * 0.42, h / 2)];
+}
+/** Moves the globe out from under the card, or back. */
+function lift() {
+  if (!narrow()) return;
+  const was: Seat = [S.cx, S.cy, S.R];
+  docked = above(); slid = 1; seat();
+  if (!calm) { slip = [was[0] - S.cx, was[1] - S.cy, was[2] - S.R]; slid = 0; seat(); }
+  redraw();
 }
 
 let cramped = false;
@@ -101,8 +118,7 @@ function layout() {
   finish();
   if (small() !== cramped) { cramped = !cramped; roll(cramped); }
   if (narrow()) {
-    const h = H - 266;
-    docked = [W / 2, 72 + h / 2, Math.min(W * 0.42, h / 2)];
+    docked = above();
     middle = [W / 2, (H + 50) / 2, Math.min(W * 0.42, (H - 130) / 2)];
   } else {
     // the globe fills the gap between the side panels
@@ -114,8 +130,8 @@ function layout() {
   S.edge = narrow() ? W : $('list').offsetLeft;
   const was = S.cx;
   slid = 1; seat();
-  if (wide() !== paneled) { paneled = !paneled; if (was && !calm) { slip = was - S.cx; slid = 0; seat(); } }
-  arrange(); refit(); markRow();
+  if (wide() !== paneled) { paneled = !paneled; if (was && !calm) { slip = [was - S.cx, 0, 0]; slid = 0; seat(); } }
+  arrange(); refit(); markRow(); seatCard();
   renderer.ink = S.u;
   // on a large sharp monitor the globe is drawn a little coarser: memory grows with the square of this
   const most = Math.max(docked[2], middle[2]);
@@ -135,7 +151,7 @@ function settle(now: number) {
   const n = renderer.near;
   if (S.zoom < 1.5) { if (n && S.zoom < 1.02) renderer.unfocus(); return false; }
   if (now - nudged < 180) return true;
-  const fits = n && (n.country === selected() || S.free) && S.zoom / n.zoom < 1.35 && S.zoom / n.zoom > 0.75
+  const fits = n && (n.country === selected() || !selected()) && S.zoom / n.zoom < 1.35 && S.zoom / n.zoom > 0.75
     && distance(n.at, centre()) < 0.9 / S.zoom;
   if (!fits) renderer.focus(centre(), S.zoom, selected(), S.R);
   return false;
@@ -146,7 +162,7 @@ function tick(now: number) {
   frame = 0;
   const dt = last ? Math.min(50, now - last) : 16;
   let more = false;
-  const to = S.free ? 0 : 1;
+  const to = S.free && !S.adding ? 0 : 1;
   if (S.dock !== to) {
     S.dock = calm ? to : clamp(S.dock + (to ? dt : -dt) / 450);
     seat(); more = true;
@@ -157,10 +173,10 @@ function tick(now: number) {
 
   drawSky();
   view.set(S.lon, S.lat, S.zoom);
-  renderer.draw(view.m, S.R, S.zoom, !S.free);
+  renderer.draw(view.m, S.R, S.zoom, !!selected());
   const o = renderer.offset;
   globe.style.transform = `translate(${S.cx - o}px,${S.cy - o}px)`;
-  placePins();
+  placePins(); placeDraft();
   drawOverview();
   const out = S.zoom < 1.02;
   if (zoomOut.disabled !== out) zoomOut.disabled = out;
@@ -173,10 +189,11 @@ onWake(() => { frame ||= requestAnimationFrame(tick); });
 
 /* ---------- input ---------- */
 
-buildPins(
+const pins = () => buildPins(
   (p) => { if (p.trip < 0) enter(p.country); else if (S.free || p.trip !== S.active) pick(p.trip); else openTrip(p.trip, p.el); },
   (p) => { if (p.trip >= 0) pick(p.trip); },
 );
+pins();
 listen(
   (i) => { if (small()) roll(true); pick(i); },
   (c) => { if (narrow()) unroll(c); else enter(c); },
@@ -186,6 +203,8 @@ const onMap = (e: Event) => e.target === home || e.target === globe;
 const onPin = (e: Event) => !!(e.target as Element).closest('#pins');
 /** Where the drag was last. With two fingers down: the point between them, and how far apart they are. */
 let from = { x: 0, y: 0, gap: 0, t: 0 };
+/** Where a press began, to tell a click from a drag. */
+let press = { x: 0, y: 0 };
 const fingers = new Map<number, { x: number; y: number }>();
 function hold() {
   const [a, b] = fingers.values();
@@ -198,6 +217,7 @@ home.addEventListener('pointerdown', (e) => {
   if (!(onMap(e) || pin) || S.busy || e.button || fingers.size > 1) return;
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pin && fingers.size < 2) return;
+  press = { x: e.clientX, y: e.clientY };
   stop();
   S.dragging = true; from = { ...hold(), t: 0 };
   for (const id of fingers.keys()) home.setPointerCapture(id);
@@ -221,6 +241,7 @@ for (const n of ['pointerup', 'pointercancel'] as const) home.addEventListener(n
   if (fingers.size) { from = { ...hold(), t: 0 }; return; } // one finger left: carry on dragging with it
   if (calm || performance.now() - from.t > 80) S.spinLon = S.spinLat = 0;
   S.dragging = false; home.classList.remove('drag');
+  if (S.adding && n === 'pointerup' && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) { stop(); tapped(e.clientX, e.clientY); }
   redraw();
 });
 home.addEventListener('wheel', (e) => {
@@ -228,16 +249,17 @@ home.addEventListener('wheel', (e) => {
   e.preventDefault();
   if (!S.busy) zoomAt(Math.exp(-clamp(e.deltaY, -60, 60) * (e.ctrlKey ? 0.012 : 0.004)), e.clientX, e.clientY);
 }, { passive: false });
-home.addEventListener('dblclick', (e) => { if (onMap(e) && !S.busy) zoomAt(2, e.clientX, e.clientY); });
+home.addEventListener('dblclick', (e) => { if (onMap(e) && !S.busy && !S.adding) zoomAt(2, e.clientX, e.clientY); });
 
 // with a trip open and in sight, zoom in on it rather than on the middle of the view
-$('zin').onclick = () => { if (!S.busy) zoomBy(2, !S.free && PLACES[S.active].up ? TRIPS[S.active].at : undefined); };
+$('zin').onclick = () => { if (!S.busy) zoomBy(2, draft.at ?? (!S.free && PLACES[S.active].up ? TRIPS[S.active].at : undefined)); };
 zoomOut.onclick = () => { if (!S.busy) zoomBy(0.5); };
 $('mini').onclick = (e) => { if (!S.busy) glide(overviewAt(e), S.zoom, 900); };
 $('fold').onclick = $('bar').ondblclick = () => release();
 
 addEventListener('keydown', (e) => {
   if (S.inBook || S.busy) return;
+  if (S.adding) { if (e.key === 'Escape') cancel(); return; }
   if (e.key === 'Escape') { if (S.free && S.zoom > 1.02) glide(centre(), 1, 900); else release(); return; }
   const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
   if (!d || !TRIPS.length) return;
@@ -255,12 +277,48 @@ renderer.onrestore = redraw;
 if (!renderer.works) warn('This browser cannot draw the globe. Use the trip list instead.');
 layout();
 
+/* ---------- adding a place ---------- */
+
+let world: World | null = null;
+$('plus').onclick = () => {
+  if (S.busy || S.inBook || S.adding || !world) return;
+  release(true); if (small()) roll(true); begin();
+  if (S.zoom > 1.02) glide(centre(), 1, 600);
+  redraw();
+};
+setup({
+  lift,
+  look: (at, zoom) => glide(at, zoom, 800),
+  spot(at, country) {
+    renderer.light(country);
+    const p = view.to(at);
+    // come closer the first time; after that only if the pin is near the edge, so small corrections stay put
+    if (S.zoom < 2.4 || p.z < 0.75) glide(at, Math.max(S.zoom, 3), 700); else renderer.unfocus();
+    redraw();
+  },
+  save(t) {
+    finish();
+    const when = (x: { when: string }) => Date.parse(`1 ${x.when}`), known = COUNTRIES.some((c) => c.name === t.country);
+    const at = TRIPS.filter((x) => when(x) <= when(t)).length; // the list runs oldest to newest
+    TRIPS.splice(at, 0, t);
+    S.active = -1; S.free = true;
+    sort(); write(); pins(); arrange();
+    if (!known) { renderer.load(world!, COUNTRIES.map((c) => c.name)); flatten(world!); }
+    renderer.unfocus();
+    pick(at);
+  },
+  close() {
+    $('plus').focus({ preventScroll: true });
+    glide([-S.lon, -S.lat * 0.5], 1, 700);
+  },
+});
+
 export async function load() {
   const r = await fetch(worldUrl);
   if (!r.ok) throw new Error(`map: ${r.status}`);
-  const world = new World(await r.arrayBuffer());
+  world = new World(await r.arrayBuffer());
   renderer.load(world, COUNTRIES.map((c) => c.name));
   flatten(world);
-  chart(world);
+  chart(world); ready(world);
   redraw();
 }

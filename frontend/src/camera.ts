@@ -74,7 +74,7 @@ export function step(now: number, dt: number) {
     const slow = 0.94 ** (dt / 16);
     S.spinLon *= slow; S.spinLat *= slow;
   } else S.spinLon = S.spinLat = 0;
-  const idle = S.free && !calm && !S.over && S.zoom < 1.02;
+  const idle = S.free && !S.adding && !calm && !S.over && S.zoom < 1.02;
   if (idle && Math.abs(S.spinLon) < 0.25) { S.lon += dt * 0.009; S.lat += (-12 - S.lat) * Math.min(1, dt / 900); }
   return idle || S.spinLon !== 0 || S.spinLat !== 0;
 }

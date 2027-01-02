@@ -1,5 +1,5 @@
 import { TRIPS } from '../data/trips.ts';
-import { $, esc } from '../dom.ts';
+import { $, esc, narrow } from '../dom.ts';
 import { COUNTRIES, many, type Country } from '../places.ts';
 import { S } from '../state.ts';
 import { refit } from './window.ts';
@@ -7,13 +7,18 @@ import { refit } from './window.ts';
 const list = $('list'), trips = $('trips');
 const row = (i: number, name: string, side: string) =>
   `<li><button data-trip="${i}"><b>${esc(name)}</b><span>${esc(side)}</span></button></li>`;
-trips.innerHTML = !TRIPS.length ? '<li class="none">No trips yet</li>' : COUNTRIES.map((c, k) => (many(c)
-  ? `<li class="many" data-country="${k}"><button class="head" aria-expanded="false"><b>${esc(c.name)}</b><span>${c.trips.length} places</span></button>
-     <ul>${c.trips.map((i) => row(i, TRIPS[i].name, TRIPS[i].when)).join('')}</ul></li>`
-  : row(c.trips[0], c.name, TRIPS[c.trips[0]].name))).join('');
-
-const rows = TRIPS.map((_, i) => trips.querySelector<HTMLButtonElement>(`[data-trip="${i}"]`)!);
-const groups = [...trips.querySelectorAll<HTMLElement>('.many')];
+let rows: HTMLButtonElement[] = [], groups: HTMLElement[] = [];
+/** Writes the list out. Again after a trip is added. */
+export function write() {
+  trips.innerHTML = !TRIPS.length ? '<li class="none">No trips yet</li>' : COUNTRIES.map((c, k) => (many(c)
+    ? `<li class="many" data-country="${k}"><button class="head" aria-expanded="false"><b>${esc(c.name)}</b><span>${c.trips.length} places</span></button>
+       <ul>${c.trips.map((i) => row(i, TRIPS[i].name, TRIPS[i].when)).join('')}</ul></li>`
+    : row(c.trips[0], c.name, TRIPS[c.trips[0]].name))).join('');
+  
+  rows = TRIPS.map((_, i) => trips.querySelector<HTMLButtonElement>(`[data-trip="${i}"]`)!);
+  groups = [...trips.querySelectorAll<HTMLElement>('.many')];
+}
+write();
 
 export const focusRow = (i: number) => rows[i].focus({ preventScroll: true });
 export const rowHasFocus = () => rows.includes(document.activeElement as HTMLButtonElement);
@@ -47,5 +52,9 @@ export function listen(onTrip: (i: number) => void, onCountry: (c: Country) => v
     const g = b.parentElement!;
     if (g.classList.contains('open')) unroll(null); else onCountry(COUNTRIES[Number(g.dataset.country)]);
   };
-  $('lbar').onclick = () => roll(!list.classList.contains('shut'));
+  // the box folds the list; on a phone the whole bar does, being easier to hit
+  $('lbar').onclick = (e) => {
+    const on = (e.target as Element).id;
+    if (on === 'lfold' || (narrow() && on !== 'plus')) roll(!list.classList.contains('shut'));
+  };
 }

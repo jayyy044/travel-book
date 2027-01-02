@@ -21,12 +21,16 @@
     <section><h2>Position</h2><dl><dt>Centre</dt><dd id="pc"></dd><dt>Pointer</dt><dd id="pp">off map</dd></dl></section>
   </aside>
   <nav id="list" class="panel" aria-label="Trips">
-    <div id="lbar" class="title"><button id="lfold" class="fold" aria-label="Trip list" aria-expanded="true"></button><b>Trips</b></div>
+    <div id="lbar" class="title"><button id="lfold" class="fold" aria-label="Trip list" aria-expanded="true"></button><b>Trips</b><button id="plus" aria-label="Add a place">Add</button></div>
     <ul id="trips" aria-label="Trips, oldest first"></ul>
   </nav>
   <section id="win" class="panel gone" aria-label="Trip">
     <div id="bar" class="title"><button id="fold" class="fold" aria-label="Close trip and spin the globe"></button><b>Trip</b></div>
     <div id="info"></div>
+  </section>
+  <section id="new" class="panel" aria-label="Add a place" hidden>
+    <div class="title"><button id="nfold" class="fold" aria-label="Cancel"></button><b>New place</b></div>
+    <form id="nform"><div id="nbody"></div></form>
   </section>
   <p id="note">Sample trips and pictures</p>
 </main>
