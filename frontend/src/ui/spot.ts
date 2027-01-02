@@ -1,6 +1,6 @@
-import { TRIPS } from '../data/trips.ts';
 import { clamp } from '../globe/geo.ts';
 import type { World } from '../globe/world.ts';
+import { STOPS } from '../places.ts';
 import { S } from '../state.ts';
 
 const W = 72, H = 48;
@@ -12,7 +12,7 @@ export const chart = (w: World) => { world = w; drawSpot(); };
 export function drawSpot() {
   const canvas = document.querySelector<HTMLCanvasElement>('#spot');
   if (!canvas || !world) return;
-  const { at, country } = TRIPS[S.active], x = canvas.getContext('2d', { willReadFrequently: true })!;
+  const { at, country } = STOPS[S.active], x = canvas.getContext('2d', { willReadFrequently: true })!;
   // the whole country if it fits in 50 degrees, else the area around the place
   const box = world.box(country, at), fits = box && box[2] - box[0] < 50 && box[3] - box[1] < 50;
   const [l, b, r, t] = fits ? box : [at[0] - 12, at[1] - 8, at[0] + 12, at[1] + 8];

@@ -1,6 +1,7 @@
-import { PEOPLE, TRIPS } from '../data/trips.ts';
+import { crew, PEOPLE, title } from '../data/trips.ts';
 import { $, esc, narrow, small } from '../dom.ts';
 import { clamp, format } from '../globe/geo.ts';
+import { groupOf, many, STOPS } from '../places.ts';
 import { redraw, S } from '../state.ts';
 import { drawSpot } from './spot.ts';
 
@@ -14,15 +15,18 @@ export const setShut = (v: boolean) => { win.classList.toggle('gone', v); redraw
 export const box = (): [x: number, y: number, w: number, h: number] => [win.offsetLeft + dx, win.offsetTop + dy, win.offsetWidth, win.offsetHeight];
 
 const CREW = 6;
-export function fill(open: () => void) {
-  const t = TRIPS[S.active], names = [...new Set([...(t.people ?? []), ...t.photos.map((p) => p[3]), ...(t.people ? [] : t.added.map((p) => p.who))])];
+export function fill(open: () => void, go: (stop: number) => void, more: () => void) {
+  const g = groupOf(S.active), t = g.trip, here = STOPS[S.active], whole = many(g), name = whole ? title(t) : here.name;
+  const names = crew(t);
   const n = t.photos.length + t.added.length;
-  win.ariaLabel = t.name;
-  $('info').innerHTML = `<h1${t.name.length > 11 ? ' class="long"' : ''}>${esc(t.name)}</h1>
-    <div id="facts"><div class="x"><canvas id="spot" width="72" height="48" role="img" aria-label="Map of ${esc(t.country)} with ${esc(t.name)} marked"></canvas><p>${format(...t.at)}</p></div>
-      <div><h2>${esc(t.country)}</h2><p>${esc(t.when)}</p></div></div>
-    <ul id="crew" class="x" aria-label="Who added photos">${names.slice(0, CREW).map((who) => `<li><i style="background:${PEOPLE[who] ?? '#15246e'}" aria-hidden="true">${esc(who[0] ?? '')}</i><span>${esc(who)}</span></li>`).join('')}${names.length > CREW ? `<li>+${names.length - CREW}</li>` : ''}</ul>
+  win.ariaLabel = name;
+  $('info').innerHTML = `<h1${name.length > 11 ? ' class="long"' : ''}>${esc(name)}</h1>
+    <div id="facts"><div class="x"><canvas id="spot" width="72" height="48" role="img" aria-label="Map of ${esc(here.country)} with ${esc(here.name)} marked"></canvas><p>${format(...here.at)}</p></div>
+      <div><h2>${esc(whole ? here.name : here.country)}</h2><p>${esc(t.when)}</p><button class="more">Add a stop</button></div></div>
+    <div id="stops" role="group" aria-label="Stops">${many(g) ? g.stops.map((i) => `<button data-stop="${i}" aria-pressed="${i === S.active}">${esc(STOPS[i].name)}</button>`).join('') : ''}<button class="more">Add a stop</button></div>
+    <ul id="crew" class="x" aria-label="Who went">${names.slice(0, CREW).map((who) => `<li><i style="background:${PEOPLE[who] ?? '#15246e'}" aria-hidden="true">${esc(who[0] ?? '')}</i><span>${esc(who)}</span></li>`).join('')}${names.length > CREW ? `<li>+${names.length - CREW}</li>` : ''}</ul>
     <button id="go"><span>Open scrapbook</span><small>${n ? `${n} photo${n > 1 ? 's' : ''}` : 'empty'}</small></button>`;
+  $('info').onclick = (e) => { const b = (e.target as Element).closest('button'); if (b && b.id !== 'go' && !shut()) { const n = b.dataset.stop; if (n) { go(Number(n)); document.querySelector<HTMLElement>(`#stops [data-stop="${n}"]`)?.focus({ preventScroll: true }); } else more(); } };
   $('go').onclick = () => { if (!shut()) open(); }; // not while the window is away
   drawSpot();
 }

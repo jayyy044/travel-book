@@ -1,19 +1,18 @@
 import { CITIES } from '../data/cities.ts';
-import { PEOPLE, type Photo, type Trip } from '../data/trips.ts';
+import { crew, PEOPLE, type Photo, type Stop, type Trip } from '../data/trips.ts';
 import { $, esc, narrow } from '../dom.ts';
-import { clamp, format, type LonLat } from '../globe/geo.ts';
+import { clamp, type LonLat } from '../globe/geo.ts';
 import { centred, type World } from '../globe/world.ts';
 import { shrink } from '../photo.ts';
 import { S, view } from '../state.ts';
 
-/** The place being added. Country is '' until a spot is chosen. */
+/** The trip being put together: where its last stop is, and its countries joined with |. Empty until a stop is chosen. */
 export const draft: { at: LonLat | null; country: string } = { at: null, country: '' };
-type Hooks = { lift: () => void; look: (at: LonLat, zoom: number) => void; spot: (at: LonLat, country: string) => void; save: (t: Trip) => void; close: () => void };
+type Hooks = { lift: () => void; look: (at: LonLat, zoom: number) => void; spot: (stops: Stop[], moved: boolean) => void; save: (t: Trip, old: Trip | null) => void; close: () => void };
 
 const card = $('new'), body = $('nbody'), list = $('list');
-const pin = document.createElement('div');
-pin.className = 'pin on draft'; pin.innerHTML = '<i></i><span></span>'; $('pins').after(pin);
-const label = pin.lastElementChild as HTMLElement;
+/** The stops so far, each with its pin. A stop clicked on the globe has no name until one is typed. */
+let stops: (Stop & { pin: HTMLElement })[] = [];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const COLOURS = ['#1f6fb2', '#a8452e', '#4b7a1f', '#8a5a00', '#b3263c'];
 const LOOKS = [['#14463f', '#0c332f', '#d3ece9', '#f5c84b'], ['#2c3f94', '#1f2d73', '#dbe4fb', '#ff8fa3'], ['#a8452e', '#7f301d', '#fde3d3', '#63c1b4'], ['#7a2f8f', '#5a1f6d', '#f3dcf5', '#ffd166']];
@@ -21,7 +20,7 @@ const LOOKS = [['#14463f', '#0c332f', '#d3ece9', '#f5c84b'], ['#2c3f94', '#1f2d7
 const touch = matchMedia('(hover: none)').matches, click = touch ? 'tap' : 'click', Click = touch ? 'Tap' : 'Click';
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-let world: World | null = null, hooks: Hooks, photos: Photo[] = [], who = new Set<string>(), made = 0;
+let world: World | null = null, hooks: Hooks, /** Only those added in this card. */ photos: Photo[] = [], loading = 0, join = () => false, who = new Set<string>(), made = 0;
 export const ready = (w: World) => { world = w; };
 export const setup = (h: Hooks) => { hooks = h; };
 
@@ -50,22 +49,35 @@ export function seatCard() {
   const tall = card.offsetHeight; if (tall !== was) { was = tall; hooks.lift(); }
 }
 
-/* ---------- step one: where ---------- */
+/* ---------- where ---------- */
 
-export function begin() {
-  S.adding = true; draft.at = null; draft.country = ''; photos = []; who = new Set(Object.keys(PEOPLE));
+/** Opens the card: empty for a new trip, filled in to change one. */
+export function begin(old: Trip | null = null) {
+  S.adding = true; S.editing = old;
+  photos = []; who = new Set(old ? crew(old) : Object.keys(PEOPLE));
+  $('pins').inert = true; // tabbing onto a pin would open its trip and drop this one
   $('home').classList.add('adding');
-  card.hidden = false;
+  card.hidden = false; card.ariaLabel = $('ntitle').textContent = old ? 'Edit trip' : 'New trip';
+  const now = new Date(), y = now.getFullYear(), [month, year] = old ? old.when.split(' ') : [MONTHS[now.getMonth()], String(y)];
+  const pick = (all: (string | number)[], on: string) => all.map((v) => `<option${String(v) === on ? ' selected' : ''}>${v}</option>`).join('');
   body.innerHTML = `<h1>Where did you go?</h1>
-    <input id="nfind" type="search" placeholder="Search a city or country" autocomplete="off" spellcheck="false" aria-label="Search a city or country" aria-controls="nhits">
-    <ul id="nhits"></ul><p id="nsay" role="status">Or ${click} the spot on the globe.</p>`;
-  const find = $<HTMLInputElement>('nfind'), hits = $('nhits');
+    <ol id="nstops" aria-label="Stops"></ol>
+    <div id="nseek"><input id="nfind" type="search" autocomplete="off" spellcheck="false" aria-controls="nhits"><ul id="nhits"></ul></div>
+    <p id="nsay" role="status"></p>
+    <div class="rest"><fieldset><legend>When</legend><div class="pair"><select id="nmonth" aria-label="Month">${pick(MONTHS, month)}</select>
+      <select id="nyear" aria-label="Year">${pick(Array.from({ length: 50 }, (_, i) => y - i), year)}</select></div></fieldset>
+    <fieldset><legend>Who went</legend><div id="nwho"></div></fieldset>
+    <fieldset><legend>Photos</legend><label id="ndrop"><input type="file" accept="image/*" multiple><span id="nthumbs"></span><em></em></label></fieldset></div>
+    <button id="nsave" class="rest" type="submit">${old ? 'Save' : 'Add to the map'}</button>`;
+  const find = $<HTMLInputElement>('nfind'), hits = $('nhits'), drop = $('ndrop'), file = drop.querySelector('input')!;
+
   let found: { name: string; side: string; go: () => void }[] = [], at = 0;
   const mark = () => [...hits.children].forEach((e, i) => e.firstElementChild!.classList.toggle('on', i === at));
   find.oninput = () => {
-    const q = plain(find.value.trim()), fits = (s: string) => plain(s).split(/[\s-]/).some((_, i, a) => a.slice(i).join(' ').startsWith(q));
+    const q = plain(find.value.trim()), fits = (s: string) => plain(s).split(/[\s-]/).some((_, i, a) => a.slice(i).join(' ').startsWith(q)), been = draft.country.split('|');
     found = !q ? [] : [
-      ...CITIES.filter(([n]) => fits(n)).map(([n, c, lon, lat]) => ({ name: n, side: c, go: () => choose([lon, lat], c, n) })),
+      // places in the countries already on this trip come first
+      ...CITIES.filter(([n]) => fits(n)).sort((a, b) => Number(been.includes(b[1])) - Number(been.includes(a[1]))).map(([n, c, lon, lat]) => ({ name: n, side: c, go: () => choose([lon, lat], c, n) })),
       ...Object.keys(world?.header.countries ?? {}).filter(fits).map((c) => ({ name: c, side: 'Country', go: () => {
         const m = world!.middle(c);
         hooks.look(m.at, clamp(70 / m.size, 1.4, 5));
@@ -75,7 +87,7 @@ export function begin() {
     ].slice(0, 5);
     at = 0;
     hits.innerHTML = found.map((f) => `<li><button type="button"><b>${esc(f.name)}</b><span>${esc(f.side)}</span></button></li>`).join('');
-    $('nsay').textContent = q && !found.length ? `Not in the list. ${Click} the spot on the globe instead.` : `Or ${click} the spot on the globe.`;
+    if (q && !found.length) $('nsay').textContent = `Not in the list. ${Click} the spot on the globe instead.`; else hint();
     mark(); seatCard();
   };
   find.onkeydown = (e) => {
@@ -84,8 +96,31 @@ export function begin() {
   };
   hits.onpointermove = (e) => { const i = [...hits.children].indexOf((e.target as Element).closest('li')!); if (i >= 0 && i !== at) { at = i; mark(); } };
   hits.onclick = (e) => { const b = (e.target as Element).closest('li'); if (b) found[[...hits.children].indexOf(b)]?.go(); };
-  seatCard();
+
+  const rows = $('nstops'), nth = (e: Event) => [...rows.children].indexOf((e.target as Element).closest('li')!);
+  rows.oninput = (e) => { const s = stops[nth(e)]; s.name = (e.target as HTMLInputElement).value.trim(); check(); hint(); };
+  rows.onkeydown = (e) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement) { e.preventDefault(); if (e.target.value.trim()) find.focus(); } };
+  rows.onclick = (e) => {
+    if (!(e.target as Element).closest('button')) return;
+    stops.splice(nth(e), 1)[0].pin.remove();
+    write(); if (stops.length) hooks.spot(stops, true); if (!touch) find.focus({ preventScroll: true });
+  };
+
+  people();
+  file.onchange = () => { void take(file.files!); };
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); void take(e.dataTransfer!.files); };
+  thumbs();
+  for (const s of old?.stops ?? []) put(s);
+  write(); if (old) hooks.spot(stops, false);
   if (!touch) find.focus({ preventScroll: true }); // on a phone this would throw up the keyboard
+}
+
+function put(s: Stop) {
+  const pin = document.createElement('div');
+  pin.className = 'pin on draft drop'; pin.innerHTML = '<i></i><span></span>';
+  $('pins').after(pin); stops.push({ ...s, pin });
 }
 
 /** The globe was clicked while adding. */
@@ -96,105 +131,117 @@ export function tapped(x: number, y: number) {
   else { const say = $('nsay'); say.textContent = `That is open sea. ${Click} on land.`; say.classList.remove('nudge'); void say.offsetWidth; say.classList.add('nudge'); }
 }
 
-function choose(at: LonLat, country: string, name?: string) {
-  const first = !draft.at;
-  draft.at = at; draft.country = country;
-  if (first) details();
-  const field = $<HTMLInputElement>('nname');
-  if (name) field.value = name;
-  $('nland').textContent = country; $('ncoord').textContent = format(...at);
-  $('nsay').textContent = `Not quite? ${Click} the globe again to move the pin.`;
-  pin.classList.remove('drop'); void pin.offsetWidth; pin.classList.add('drop');
-  check(); hooks.spot(at, country);
+function choose(at: LonLat, country: string, name = '') {
+  const last = stops.at(-1), moved = !!last && !last.name; // a pin nobody has named yet is still being placed
+  if (moved) { Object.assign(last, { at, country, name }); last.pin.classList.remove('drop'); void last.pin.offsetWidth; last.pin.classList.add('drop'); }
+  else put({ at, country, name });
+  const find = $<HTMLInputElement>('nfind');
+  find.value = ''; find.dispatchEvent(new Event('input'));
+  write(); hooks.spot(stops, moved);
+  if (!touch) (name ? find : $('nstops').lastElementChild!.querySelector('input')!).focus({ preventScroll: true });
+  $('nstops').lastElementChild!.scrollIntoView({ block: 'nearest' });
 }
 
-/* ---------- step two: the rest ---------- */
+const hint = () => {
+  $('nsay').textContent = !stops.length || stops.at(-1)!.name ? 'Add every place from this trip.' : `Name this stop, or ${click} again to move it.`;
+};
 
-function details() {
-  const now = new Date(), y = now.getFullYear();
-  body.innerHTML = `<input id="nname" placeholder="Name it" maxlength="24" autocomplete="off" spellcheck="false" aria-label="Name of the place">
-    <p id="nplace"><b id="nland"></b><span id="ncoord"></span></p><p id="nsay" role="status"></p>
-    <fieldset><legend>When</legend><div class="pair"><select id="nmonth" aria-label="Month">${MONTHS.map((m, i) => `<option${i === now.getMonth() ? ' selected' : ''}>${m}</option>`).join('')}</select>
-      <select id="nyear" aria-label="Year">${Array.from({ length: 50 }, (_, i) => `<option>${y - i}</option>`).join('')}</select></div></fieldset>
-    <fieldset><legend>Who went</legend><div id="nwho"></div></fieldset>
-    <fieldset><legend>Photos</legend><label id="ndrop"><input type="file" accept="image/*" multiple><span id="nthumbs"></span><em>${touch ? 'Choose some' : 'Drop some here, or browse'}</em></label></fieldset>
-    <button id="nsave" type="submit">Add to the map</button><p id="ntemp">Kept until you reload the page.</p>`;
-  const field = $<HTMLInputElement>('nname'), drop = $('ndrop'), file = drop.querySelector('input')!;
-  field.oninput = check;
-  people();
-  file.onchange = () => { void take(file.files!); };
-  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
-  drop.ondragleave = () => drop.classList.remove('over');
-  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); void take(e.dataTransfer!.files); };
-  seatCard();
-  if (!touch) field.focus({ preventScroll: true });
+/** Writes the stops out, and shows the rest of the card once there is one. */
+function write() {
+  draft.at = stops.at(-1)?.at ?? null;
+  draft.country = [...new Set(stops.map((s) => s.country))].join('|');
+  body.classList.toggle('some', !!stops.length);
+  $('nstops').innerHTML = stops.map((s) => `<li><input value="${esc(s.name)}" placeholder="Name this stop" maxlength="24" autocomplete="off" spellcheck="false" aria-label="Name of the stop">${draft.country.includes('|') ? `<span>${esc(s.country)}</span>` : ''}<button type="button" class="fold" aria-label="Remove ${esc(s.name || 'this stop')}"></button></li>`).join('');
+  const find = $<HTMLInputElement>('nfind'); find.placeholder = find.ariaLabel = stops.length ? 'Add your next stop' : 'Add your first stop';
+  hint(); check(); seatCard();
 }
 
 function check() {
-  const name = $<HTMLInputElement>('nname').value.trim();
-  label.textContent = name || 'New place';
-  $<HTMLButtonElement>('nsave').disabled = !name;
+  for (const s of stops) s.pin.lastElementChild!.textContent = s.name || 'New stop';
+  $<HTMLButtonElement>('nsave').disabled = loading > 0 || !stops.length || stops.some((s) => !s.name);
 }
 
+/* ---------- the rest ---------- */
+
+/** Who went. Taking someone off only changes this trip; typing their name brings them back. */
 function people() {
   const box = $('nwho');
-  box.innerHTML = Object.entries(PEOPLE).map(([n, c]) => `<button type="button" aria-pressed="${who.has(n)}" data-who="${esc(n)}"><i style="--c:${c}">${esc(n[0])}</i>${esc(n)}</button>`).join('')
-    + '<input placeholder="+ Someone" maxlength="14" autocomplete="off" aria-label="Add a person">';
+  box.innerHTML = [...who].map((n) => `<span><i style="--c:${PEOPLE[n] ?? '#15246e'}">${esc(n[0])}</i><b>${esc(n)}</b><button type="button" data-who="${esc(n)}" aria-label="Remove ${esc(n)}"></button></span>`).join('')
+    + `<input placeholder="+ Someone" maxlength="14" autocomplete="off" aria-label="Add a person" list="nknown"><datalist id="nknown">${Object.keys(PEOPLE).filter((n) => !who.has(n)).map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
   box.onclick = (e) => {
-    const b = (e.target as Element).closest('button'); if (!b) return;
-    const n = b.dataset.who!; if (!who.delete(n)) who.add(n);
-    b.ariaPressed = String(who.has(n));
+    const n = (e.target as Element).closest('button')?.dataset.who;
+    if (n) { who.delete(n); people(); seatCard(); if (!touch) box.querySelector('input')!.focus({ preventScroll: true }); }
   };
-  const more = box.querySelector('input')!, join = () => {
-    const n = more.value.trim(); if (!n) return false;
+  const more = box.querySelector('input')!;
+  join = () => {
+    const typed = more.value.trim(); if (!typed) return false;
+    const n = Object.keys(PEOPLE).find((k) => plain(k) === plain(typed)) ?? typed;
     PEOPLE[n] ??= COLOURS[made++ % COLOURS.length]; who.add(n); people(); seatCard(); return true;
   };
   more.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (join()) $('nwho').querySelector('input')!.focus(); } };
-  more.onblur = () => { if (more.isConnected && more.value.trim()) setTimeout(join); };
+  more.onblur = () => { if (more.isConnected && more.value.trim()) setTimeout(() => { if (more.isConnected) join(); }); };
+}
+
+function thumbs() {
+  const all = [...S.editing?.added ?? [], ...photos], n = all.length + (S.editing?.photos.length ?? 0);
+  $('nthumbs').innerHTML = all.slice(-4).map((p) => `<img alt="" src="${p.src}">`).join('');
+  $('ndrop').lastElementChild!.textContent = n ? `${n} photo${n > 1 ? 's' : ''}. Add more` : touch ? 'Choose some' : 'Drop some here, or browse';
 }
 
 async function take(files: Iterable<File>) {
-  const mine = photos, all = [...files];
+  const mine = photos, all = [...files], say = (t: string) => { $('ndrop').lastElementChild!.textContent = t; };
   let bad = 0;
-  for (const f of all) {
+  loading++; check(); // no saving until they are all in
+  for (const [i, f] of all.entries()) {
+    say(`Adding ${i + 1} of ${all.length}`);
     const blob = f.type.startsWith('image/') ? await shrink(f) : null;
+    if (mine !== photos || !S.adding) break; // cancelled meanwhile
     if (!blob) { bad++; continue; }
     mine.push({ src: URL.createObjectURL(blob), caption: f.name.replace(/\.[^.]+$/, '').slice(0, 18), who: 'You' });
-    if (mine !== photos || !$('nthumbs')) return; // cancelled meanwhile
-    $('nthumbs').innerHTML = photos.slice(-4).map((p) => `<img alt="" src="${p.src}">`).join('');
-    $('ndrop').lastElementChild!.textContent = `${photos.length} photo${photos.length > 1 ? 's' : ''}. Add more`;
-    seatCard();
+    thumbs(); seatCard();
   }
-  if (bad && mine === photos && $('ndrop')) $('ndrop').lastElementChild!.textContent = bad === all.length ? 'That is not a picture we can open' : `${photos.length} added, ${bad} could not be opened`;
+  loading--;
+  if (!S.adding) return;
+  check();
+  if (mine !== photos) return;
+  thumbs();
+  if (bad) say(bad === all.length ? 'That is not a picture we can open' : `${all.length - bad} added, ${bad} could not be opened`);
 }
 
 $<HTMLFormElement>('nform').onsubmit = (e) => {
   e.preventDefault();
-  const name = $<HTMLInputElement>('nname')?.value.trim();
-  if (!draft.at || !name) return;
-  const month = $<HTMLSelectElement>('nmonth').value, year = $<HTMLSelectElement>('nyear').value, [bg, cover, paper, tape] = LOOKS[made++ % LOOKS.length];
-  const names = [...who], trip: Trip = {
-    name, country: draft.country, at: draft.at, when: `${month} ${year}`, stamp: `${month.slice(0, 3).toUpperCase()} ${year}`,
-    note: '', side: '', ticket: [name.slice(0, 12), `${month} ${year}`, names.length ? `${names.length} of us` : ''],
-    bg, cover, paper, tape, photos: [], added: photos, people: names,
+  if (loading || !stops.length || stops.some((s) => !s.name)) return;
+  join(); // someone typed but not entered
+  const month = $<HTMLSelectElement>('nmonth').value, year = $<HTMLSelectElement>('nyear').value, old = S.editing, names = [...who];
+  const [bg, cover, paper, tape] = LOOKS[made % LOOKS.length]; if (!old) made++;
+  const added = old?.added ?? []; added.push(...photos); // the same list, since its scrapbook may still be adding to it
+  const trip: Trip = {
+    note: '', side: '', bg, cover, paper, tape, photos: [], ...old,
+    ticket: old?.photos.length ? old.ticket : [stops[0].name.slice(0, 12), `${month} ${year}`, names.length ? `${names.length} of us` : ''], // sample trips keep theirs
+    stops: stops.map(({ name, country, at }) => ({ name, country, at })),
+    when: `${month} ${year}`, stamp: old?.when === `${month} ${year}` ? old.stamp : `${month.slice(0, 3).toUpperCase()} ${year}`, added, people: names,
   };
-  photos = []; end(); hooks.save(trip);
+  photos = []; end(); hooks.save(trip, old);
 };
 
 function end() {
-  S.adding = false; draft.at = null; draft.country = '';
+  S.adding = false; S.editing = null; draft.at = null; draft.country = '';
   for (const p of photos) URL.revokeObjectURL(p.src);
-  photos = [];
-  card.hidden = true; was = 0; hooks.lift(); pin.style.visibility = 'hidden';
+  $('pins').inert = false;
+  photos = []; for (const s of stops) s.pin.remove(); stops = [];
+  card.hidden = true; was = 0; hooks.lift();
   $('home').classList.remove('adding');
 }
 export function cancel() { if (!S.adding) return; end(); hooks.close(); }
 $('nfold').onclick = cancel;
 
-/** Keeps the new pin on its place. */
+/** Keeps the new pins on their places, pushed apart where they would cover each other. */
 export function placeDraft() {
-  if (!draft.at) return;
-  const { x, y, z } = view.to(draft.at);
-  pin.style.visibility = z > 0.05 ? 'visible' : 'hidden';
-  pin.style.transform = `translate(${S.cx + x * S.R}px,${S.cy - y * S.R}px)`;
+  const put: [number, number][] = [];
+  for (const { s, p } of stops.map((s) => { const { x, y, z } = view.to(s.at); return { s, p: { x: S.cx + x * S.R, y: S.cy - y * S.R, z } }; }).sort((a, b) => a.p.y - b.p.y)) {
+    s.pin.style.visibility = p.z > 0.05 ? 'visible' : 'hidden';
+    for (const [x, y] of put) if (Math.abs(x - p.x) < 130 * S.u) p.y = Math.max(p.y, y + 34 * S.u);
+    put.push([p.x, p.y]);
+    s.pin.style.transform = `translate(${p.x}px,${p.y}px)`;
+  }
 }

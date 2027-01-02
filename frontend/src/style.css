@@ -67,6 +67,13 @@ h1, h2, p { margin: 0; }
 #spot { display: block; width: 100%; aspect-ratio: 3/2; border: 2px solid var(--navy); image-rendering: pixelated; }
 #spot + p { padding-top: 0.25rem; font-size: 0.8125rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #info h2 { font: 400 1.5625rem/1 var(--pixel); overflow-wrap: anywhere; }
+#stops { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-bottom: 0.875rem; }
+#stops button, #info .more { min-height: 1.75rem; max-width: 100%; padding: 2px 0.5rem 0; border: 2px solid var(--navy); background: var(--paper); font-size: 0.875rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#stops [aria-pressed=true] { background: var(--wisteria); }
+#stops button:hover, #info .more:hover { background: var(--pink); }
+#info .more { border-style: dashed; }
+#facts .more { margin-top: 0.5rem; }
+#stops .more, #list:not(.shut) ~ #win #stops, #stops:not(:has([data-stop])) { display: none; } /* an open list shows the stops already */
 #crew { display: flex; flex-wrap: wrap; gap: 0.375rem 0.625rem; margin: 0 0 0.875rem; padding: 0; list-style: none; font-size: 0.875rem; font-weight: 600; line-height: 1.25rem; }
 #crew li { display: flex; gap: 0.3125rem; max-width: 100%; }
 #crew i { flex: none; width: 1.25rem; color: #fff; font: 400 1.0625rem/1.25rem var(--pixel); text-align: center; }
@@ -143,21 +150,28 @@ h1, h2, p { margin: 0; }
 #nsay { padding-top: 0.5rem; font-size: 0.875rem; line-height: 1.35; }
 #nsay.nudge { animation: nudge .3s steps(6); font-weight: 600; }
 @keyframes nudge { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
-#new #nname { height: 3.25rem; padding: 0.25rem 0 0; border-width: 0 0 2px; background: none; font: 400 2.75rem/1 var(--pixel); }
-#new #nname:focus { outline: 0; border-color: var(--wisteria); }
-#nplace { display: flex; align-items: baseline; justify-content: space-between; gap: 0.625rem; padding-top: 0.5rem; }
-#nplace b { font: 400 1.5625rem/1 var(--pixel); }
-#nplace span { font-size: 0.8125rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-#nplace + #nsay { padding-top: 0.125rem; font-size: 0.8125rem; }
+#nstops { list-style: none; margin: 0; padding: 0; } #nstops:empty { display: none; }
+#nstops li { display: flex; align-items: center; gap: 0.5rem; height: 2.125rem; border-bottom: 1px solid var(--navy); }
+#nstops li::before { content: ""; flex: none; width: 1rem; height: 1.375rem; background: var(--mark) center/100% 100% no-repeat; }
+#new #nstops input { flex: 1; min-width: 0; height: 100%; padding: 2px 0 0; border: 0; background: none; font: 400 1.4375rem/1 var(--pixel); text-overflow: ellipsis; }
+#new #nstops input:focus { outline: 0; background: linear-gradient(var(--wisteria) 0 0) bottom/100% 3px no-repeat; }
+#nstops span { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; }
+/* the search box is the list's next row: a pin still to be placed */
+#nseek { position: relative; margin-top: 0.5rem; }
+#nseek::before { content: ""; position: absolute; left: 0.5rem; top: 0.5625rem; width: 1rem; height: 1.375rem; background: var(--mark) center/100% 100% no-repeat; filter: grayscale(1); opacity: .5; }
+#new #nfind { padding-left: 2rem; }
+#new #nsay { padding-top: 0.375rem; font-size: 0.8125rem; }
 #new fieldset { border: 0; margin: 0.625rem 0 0; padding: 0; }
 #new legend { padding: 0 0 0.25rem; font-size: 0.875rem; font-weight: 600; }
 .pair { display: grid; grid-template-columns: 1.6fr 1fr; gap: 0.5rem; }
 #new select { background: linear-gradient(var(--navy) 0 0) right 0.875rem center/8px 2px no-repeat, linear-gradient(var(--navy) 0 0) right calc(0.875rem + 2px) top calc(50% + 2px)/4px 2px no-repeat, #fff; cursor: pointer; }
 #nwho { display: flex; flex-wrap: wrap; gap: 0.375rem; }
-#nwho button { display: flex; align-items: center; gap: 0.3125rem; height: 2rem; padding: 2px 0.5rem 0 0.25rem; border: 2px solid var(--navy); font-size: 0.875rem; font-weight: 600; }
-#nwho i { width: 1.25rem; margin-top: -2px; background: var(--c); color: #fff; font: 400 1.0625rem/1.25rem var(--pixel); text-align: center; }
-#nwho button[aria-pressed=false] { border-color: #b9c0da; color: #5f6b9c; }
-#nwho button[aria-pressed=false] i { background: #b9c0da; }
+#nwho span { display: flex; align-items: center; gap: 0.3125rem; max-width: 100%; height: 2rem; padding-left: 0.25rem; border: 2px solid var(--navy); font-size: 0.875rem; }
+#nwho i { flex: none; width: 1.25rem; background: var(--c); color: #fff; font: 400 1.0625rem/1.25rem var(--pixel); text-align: center; }
+#nwho b { padding-top: 2px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#nwho button { flex: none; width: 1.625rem; height: 100%; background: linear-gradient(45deg, #0000 calc(50% - 1px), var(--navy) 0 calc(50% + 1px), #0000 0) center/0.5625rem 0.5625rem no-repeat, linear-gradient(-45deg, #0000 calc(50% - 1px), var(--navy) 0 calc(50% + 1px), #0000 0) center/0.5625rem 0.5625rem no-repeat; }
+#nwho button:hover, #nwho button:focus-visible { background-color: var(--pink); }
+#nwho input::-webkit-calendar-picker-indicator { display: none !important; }
 #new #nwho input { width: 6.5rem; height: 2rem; border-style: dashed; background: none; font-size: 0.875rem; }
 #ndrop { position: relative; display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; padding: 0.25rem 0.5rem; border: 2px dashed var(--navy); cursor: pointer; }
 #ndrop:hover, #ndrop.over { background: var(--pink); }
@@ -171,7 +185,6 @@ h1, h2, p { margin: 0; }
 #nsave:hover:not(:disabled), #nsave:focus-visible { background: var(--wisteria); }
 #nsave:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: none; }
 #nsave:disabled { background: var(--paper); color: #5f6b9c; border-color: #b9c0da; box-shadow: none; cursor: default; }
-#ntemp { padding-top: 0.5rem; font-size: 0.8125rem; text-align: center; }
 .pin.draft { z-index: 70; pointer-events: none; }
 .pin.drop i { animation: drop .32s steps(8); }
 @keyframes drop { from { transform: translateY(-3rem); } 70% { transform: translateY(0); } 85% { transform: translateY(-0.375rem); } }
@@ -190,6 +203,10 @@ h1, h2, p { margin: 0; }
   #info h1.long { font-size: 1.625rem; }
   #facts { display: block; margin: 0; }
   #info .x, #go small { display: none; }
+  #win #info #stops { display: flex; grid-column: 1/-1; grid-row: 3; flex-wrap: nowrap; overflow-x: auto; margin: 0.625rem 0 0; }
+  #stops .more { display: block; }
+  #facts .more { display: none; }
+  #stops button { flex: none; }
   #go { grid-column: 2; grid-row: 1/3; min-height: 3rem; padding: 2px 0.875rem 0; }
   #note:not(.bad) { display: none; }
   #note { z-index: 98; left: 1.5rem; right: 1.75rem; bottom: 2rem; }
@@ -197,7 +214,7 @@ h1, h2, p { margin: 0; }
   #new { left: 1.5rem; right: 1.75rem; top: auto !important; bottom: 2rem; width: auto; }
   #nbody { max-height: 62vh; }
   #new input, #new select { font-size: 1rem; } /* smaller makes iPhones zoom in */
-  #ntemp { display: none; }
+  #nbody:not(.some) .rest { display: none; } /* leaves room to tap the globe first */
   .pin.left span { left: auto; right: 2.5rem; }
   #zoom { left: 1.5rem; top: 1.875rem; bottom: auto; }
   #zoom button { width: 2.75rem; height: 2.75rem; }

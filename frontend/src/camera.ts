@@ -1,7 +1,6 @@
-import { TRIPS } from './data/trips.ts';
 import { calm, ease, narrow } from './dom.ts';
 import { clamp, Turn, turn, type LonLat } from './globe/geo.ts';
-import { countryOf } from './places.ts';
+import { groupOf, STOPS } from './places.ts';
 import { redraw, S } from './state.ts';
 
 type Flight = { start: number; ms: number; zoom: number; step: (k: number) => void; done?: () => void };
@@ -34,9 +33,9 @@ export function glide(at: LonLat, zoom: number, ms: number, done?: () => void) {
   redraw();
 }
 
-/** Flies to a trip. `closer` leans in a little more, for opening its scrapbook. */
+/** Flies to a stop, or to where all of its trip's stops show. `closer` leans in a little more, for opening its scrapbook. */
 export function flyTo(i: number, ms: number, closer = false, done?: () => void) {
-  const c = countryOf(i), [lon, lat] = TRIPS[i].at;
+  const c = groupOf(i), [lon, lat] = STOPS[i].at;
   if (c.zoom > 1) glide(c.at, c.zoom * (closer ? 1.15 : 1), ms * 1.15, done);
   else glide([lon + (narrow() ? 0 : 8), lat * 0.62 - 4], closer ? 1.7 : 1, ms, done);
 }

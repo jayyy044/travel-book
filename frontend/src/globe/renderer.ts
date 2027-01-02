@@ -87,7 +87,7 @@ export class Renderer {
     if (!this.active) { const lit = this.lit; this.lit = ''; this.light(lit); }
   }
 
-  /** Marks one country as selected. */
+  /** Marks countries as selected. Several are joined with |. */
   light(country: string) {
     if (!country || country === this.lit) return;
     this.lit = country;
@@ -143,10 +143,10 @@ export class Renderer {
       };
       x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, TILE, TILE);
       x.globalCompositeOperation = 'lighter';
-      if (only) draw({ country }, '#f00');
+      if (only) for (const c of country.split('|')) draw({ country: c }, '#f00');
       else {
         draw('land', '#f00');
-        for (const c of new Set(country ? [...this.visited, country] : this.visited)) draw({ country: c }, sheet === this.map || c === country ? '#00f' : '#000080');
+        for (const c of new Set(country ? [...this.visited, ...country.split('|')] : this.visited)) draw({ country: c }, sheet === this.map || country.split('|').includes(c) ? '#00f' : '#000080');
         draw('coast', '#0f0', coast); draw('border', '#060', border);
       }
       if (only) gl.texSubImage2D(gl.TEXTURE_2D, 0, tx, ty, gl.RED, gl.UNSIGNED_BYTE, canvas);

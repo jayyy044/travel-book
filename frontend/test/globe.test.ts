@@ -5,7 +5,7 @@ import { geoCentroid, geoDistance, geoRotation } from 'd3-geo';
 import { Turn, distance, middle, turn, TILT, type LonLat } from '../src/globe/geo.ts';
 import { World } from '../src/globe/world.ts';
 import { CITIES } from '../src/data/cities.ts';
-import { TRIPS } from '../src/data/trips.ts';
+import { title, TRIPS } from '../src/data/trips.ts';
 
 const near = (a: number, b: number, e = 1e-4) => assert.ok(Math.abs(a - b) < e, `${a} is not ${b}`);
 const places: LonLat[] = [[0, 0], [90, 0], [135.77, 35.01], [-72.89, -49.33], [14.2, 68.2], [179.5, -17]];
@@ -66,8 +66,16 @@ test('the map file puts land and sea in the right places at every zoom', () => {
 });
 
 test('every trip country exists on the map, and trips run oldest to newest', () => {
-  for (const t of TRIPS) assert.ok(world.has(t.country), t.country);
+  for (const s of TRIPS.flatMap((t) => t.stops)) assert.ok(world.has(s.country), s.country);
   for (const [name, country] of CITIES) assert.ok(world.has(country), `${name}: ${country}`);
+  for (const s of TRIPS.flatMap((t) => t.stops)) assert.ok(CITIES.some(([n]) => n === s.name), `${s.name} can be searched for`);
+  assert.equal(new Set(CITIES.map(([n, c]) => n + c)).size, CITIES.length, 'no city twice');
   const when = TRIPS.map((t) => Date.parse(`1 ${t.when}`));
   assert.deepEqual(when, [...when].sort((a, b) => a - b));
+});
+
+test('a trip goes by its countries, each once', () => {
+  const at: LonLat = [0, 0], t = { ...TRIPS[0], stops: [{ name: 'Bangkok', country: 'Thailand', at }, { name: 'Hanoi', country: 'Vietnam', at }, { name: 'Krabi', country: 'Thailand', at }] };
+  assert.equal(title(t), 'Thailand, Vietnam');
+  for (const t of TRIPS) assert.ok(t.stops.length, 'a trip has at least one stop');
 });

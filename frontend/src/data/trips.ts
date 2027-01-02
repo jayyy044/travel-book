@@ -5,8 +5,10 @@ import type { Kind, Light } from '../book/scenes.ts';
 export type SamplePhoto = [Kind, Light, string, string, number];
 export type Photo = { src: string; caption: string; who: string };
 
+export type Stop = { name: string; country: string; at: LonLat };
 export type Trip = {
-  name: string; country: string; at: LonLat; when: string;
+  /** In the order they were visited. Never empty. */
+  stops: Stop[]; when: string;
   stamp: string; note: string; side: string; ticket: [string, string, string];
   /** Scrapbook colours. */
   bg: string; cover: string; paper: string; tape: string;
@@ -22,7 +24,7 @@ export const PEOPLE: Record<string, string> = { Maya: '#d6336c', Theo: '#1f7a5c'
 /** Sample data, oldest first. Countries must be spelled as in world-atlas; the tests check. */
 export const TRIPS: Trip[] = [
   {
-    name: "Lofoten", country: "Norway", at: [14.2, 68.2], when: "October 2023", stamp: "OKT 2023",
+    stops: [{ name: "Lofoten", country: "Norway", at: [14.2, 68.2] }], when: "October 2023", stamp: "OKT 2023",
     bg: "#14463f", cover: "#0c332f", paper: "#d3ece9", tape: "#f5c84b",
     note: "We set an alarm for 2am and the sky actually showed up.",
     side: "our tiny red cabin", ticket: ["LKN", "Row 5", "Smallest plane ever"],
@@ -39,7 +41,7 @@ export const TRIPS: Trip[] = [
     added: [],
   },
   {
-    name: "Cape Town", country: "South Africa", at: [18.42, -33.92], when: "March 2024", stamp: "MAR 2024",
+    stops: [{ name: "Cape Town", country: "South Africa", at: [18.42, -33.92] }], when: "March 2024", stamp: "MAR 2024",
     bg: "#16697a", cover: "#0e4f60", paper: "#fdeec2", tape: "#ff7b6b",
     note: "A penguin walked up, looked at Sam, and left. Fair.",
     side: "cold. so cold. worth it.", ticket: ["CPT", "Seats 30 F, G", "Saw the mountain"],
@@ -56,7 +58,7 @@ export const TRIPS: Trip[] = [
     added: [],
   },
   {
-    name: "Oaxaca", country: "Mexico", at: [-96.72, 17.07], when: "November 2024", stamp: "NOV 2024",
+    stops: [{ name: "Oaxaca", country: "Mexico", at: [-96.72, 17.07] }], when: "November 2024", stamp: "NOV 2024",
     bg: "#c2410c", cover: "#9a2f0a", paper: "#ffe3bd", tape: "#5ec9b8",
     note: "Seven moles in four days. We ranked them. There was a fight.",
     side: "the cactus is taller than Theo", ticket: ["OAX", "Seats 9 C, D", "Aisle dancing"],
@@ -73,7 +75,7 @@ export const TRIPS: Trip[] = [
     added: [],
   },
   {
-    name: "Patagonia", country: "Argentina", at: [-72.89, -49.33], when: "January 2025", stamp: "ENE 2025",
+    stops: [{ name: "Patagonia", country: "Argentina", at: [-72.89, -49.33] }], when: "January 2025", stamp: "ENE 2025",
     bg: "#2c3f94", cover: "#1f2d73", paper: "#dbe4fb", tape: "#ff8fa3",
     note: "Day three: the wind stole Priya’s hat. It lives here now.",
     side: "instant noodles never tasted better", ticket: ["FTE", "Gate 3", "Window for Maya"],
@@ -90,7 +92,11 @@ export const TRIPS: Trip[] = [
     added: [],
   },
   {
-    name: "Lisbon", country: "Portugal", at: [-9.14, 38.72], when: "September 2025", stamp: "SEP 2025",
+    stops: [
+      { name: "Lisbon", country: "Portugal", at: [-9.14, 38.72] },
+      { name: "Porto", country: "Portugal", at: [-8.61, 41.15] },
+    ],
+    when: "September 2025", stamp: "SEP 2025",
     bg: "#0f7f86", cover: "#0a5f6b", paper: "#d5f0e6", tape: "#ff9f68",
     note: "Every street is uphill. Both ways. We checked.",
     side: "Sam ate nine of these", ticket: ["LIS", "Row 22", "Bags went to Porto"],
@@ -103,15 +109,6 @@ export const TRIPS: Trip[] = [
       ["tram", "dusk", "missed this one", "Theo", 0],
       ["sea", "day", "first beach day", "Maya", 0],
       ["houses", "night", "walking home", "Priya", 0],
-    ],
-    added: [],
-  },
-  {
-    name: "Porto", country: "Portugal", at: [-8.61, 41.15], when: "September 2025", stamp: "SEP 2025",
-    bg: "#a8452e", cover: "#7f301d", paper: "#fde3d3", tape: "#63c1b4",
-    note: "We finally found the bags. They had a nicer trip than us.",
-    side: "the bridge, obviously", ticket: ["Campanhã", "Coach 21", "Three hours, two naps"],
-    photos: [
       ["houses", "day", "Ribeira", "Maya", 0],
       ["sea", "dusk", "river at six", "Theo", 2],
       ["tram", "day", "the old tram", "Sam", 0],
@@ -124,10 +121,15 @@ export const TRIPS: Trip[] = [
     added: [],
   },
   {
-    name: "Tokyo", country: "Japan", at: [139.69, 35.69], when: "April 2026", stamp: "APR 2026",
-    bg: "#1f4fa3", cover: "#163a7a", paper: "#dbe7fb", tape: "#ff8fa3",
-    note: "Got lost in Shinjuku station for 40 minutes. Saw daylight eventually.",
-    side: "jet lag breakfast, 4am", ticket: ["HND", "Row 38", "Landed at sunrise"],
+    stops: [
+      { name: "Tokyo", country: "Japan", at: [139.69, 35.69] },
+      { name: "Osaka", country: "Japan", at: [135.5, 34.69] },
+      { name: "Kyoto", country: "Japan", at: [135.77, 35.01] },
+    ],
+    when: "April 2026", stamp: "APR 2026",
+    bg: "#b3263c", cover: "#8e1a31", paper: "#fbd9d6", tape: "#ffd166",
+    note: "We walked 31,000 steps and Theo complained for 30,000 of them.",
+    side: "last train. we made it. barely.", ticket: ["KIX", "Seats 41 A to D", "Nobody slept"],
     photos: [
       ["bowl", "dawn", "4am ramen", "Theo", 0],
       ["houses", "night", "Shinjuku", "Maya", 0],
@@ -137,15 +139,6 @@ export const TRIPS: Trip[] = [
       ["lanterns", "dusk", "Omoide Yokocho", "Theo", 3],
       ["bowl", "day", "lunch under the tracks", "Maya", 0],
       ["houses", "dusk", "from the 45th floor", "Sam", 0],
-    ],
-    added: [],
-  },
-  {
-    name: "Osaka", country: "Japan", at: [135.5, 34.69], when: "April 2026", stamp: "APR 2026",
-    bg: "#7a2f8f", cover: "#5a1f6d", paper: "#f3dcf5", tape: "#ffd166",
-    note: "We came for one dinner and stayed for five.",
-    side: "Sam burned his tongue. twice.", ticket: ["Shin-Osaka", "Car 7", "Snacks gone by Nagoya"],
-    photos: [
       ["lanterns", "night", "Dotonbori", "Sam", 3],
       ["bowl", "day", "udon break", "Maya", 0],
       ["houses", "dusk", "view from the hostel", "Priya", 0],
@@ -154,15 +147,6 @@ export const TRIPS: Trip[] = [
       ["window", "night", "last train back", "Maya", 0],
       ["houses", "night", "walk to the hostel", "Priya", 2],
       ["bowl", "night", "fifth dinner", "Sam", 0],
-    ],
-    added: [],
-  },
-  {
-    name: "Kyoto", country: "Japan", at: [135.77, 35.01], when: "April 2026", stamp: "APR 2026",
-    bg: "#b3263c", cover: "#8e1a31", paper: "#fbd9d6", tape: "#ffd166",
-    note: "We walked 31,000 steps and Theo complained for 30,000 of them.",
-    side: "last train. we made it. barely.", ticket: ["KIX", "Seats 41 A to D", "Nobody slept"],
-    photos: [
       ["torii", "dawn", "6am, no one else here", "Maya", 0],
       ["bowl", "day", "ramen no. 4", "Theo", 0],
       ["lanterns", "night", "Pontocho alley", "Priya", 2],
@@ -175,3 +159,9 @@ export const TRIPS: Trip[] = [
     added: [],
   },
 ];
+
+export const countries = (t: Trip) => [...new Set(t.stops.map((s) => s.country))];
+/** A trip goes by its countries. */
+export const title = (t: Trip) => countries(t).join(', ');
+/** Who went, if said. Otherwise whoever added photos. */
+export const crew = (t: Trip) => t.people ?? [...new Set([...t.photos.map((p) => p[3]), ...t.added.map((p) => p.who)])];

@@ -1,12 +1,12 @@
 import worldUrl from './assets/world.bin?url';
 import { flying, flyTo, glide, nudged, onPrepare, step, stop, tilt, zoomAt, zoomBy } from './camera.ts';
-import { TRIPS } from './data/trips.ts';
+import { countries, TRIPS, type Trip } from './data/trips.ts';
 import { $, calm, density, ease, narrow, small, warn, wide } from './dom.ts';
 import { clamp, distance, type LonLat } from './globe/geo.ts';
 import { Renderer } from './globe/renderer.ts';
 import { drawSky } from './globe/sky.ts';
 import { World } from './globe/world.ts';
-import { arrange, COUNTRIES, countryOf, PLACES, sort, type Country } from './places.ts';
+import { arrange, fit, groupOf, PLACES, sort, STOPS, visited, type Group } from './places.ts';
 import { onWake, redraw, S, view } from './state.ts';
 import { begin, cancel, draft, placeDraft, ready, seatCard, setup, tapped } from './ui/add.ts';
 import { finish, fold, snap, stepGenie, turnBack, unfold } from './ui/genie.ts';
@@ -14,28 +14,33 @@ import { focusRow, listen, markRow, roll, rowHasFocus, unroll, write } from './u
 import { aim, drawOverview, flatten, overviewAt } from './ui/overview.ts';
 import { buildPins, placePins } from './ui/pins.ts';
 import { chart } from './ui/spot.ts';
-import { fill, refit } from './ui/window.ts';
+import { fill, refit, shut } from './ui/window.ts';
 
 const home = $('home'), globe = $<HTMLCanvasElement>('globe'), renderer = new Renderer(globe);
 const zoomOut = $<HTMLButtonElement>('zout');
 
 /* ---------- choosing ---------- */
 
-const selected = () => draft.country || (S.free ? '' : TRIPS[S.active].country);
+const selected = () => draft.country || (S.free ? '' : countries(groupOf(S.active).trip).join('|'));
+const show = () => fill(() => openTrip(S.active, $('go')), pick, () => edit(groupOf(S.active).trip));
 
 function mark(i: number) {
   S.active = i; S.free = false;
-  fill(() => openTrip(i, $('go')));
-  renderer.light(TRIPS[i].country);
-  unroll(countryOf(i));
+  show();
+  renderer.light(selected());
+  unroll(groupOf(i));
   markRow();
   redraw();
 }
 
-/** Selects a trip: the globe turns to it and its window pours out. */
+/** Selects a stop: the globe turns to it and its trip's window pours out. */
 function pick(i: number) {
   cancel();
   if (S.busy || S.inBook) return;
+  if (!S.free && i !== S.active && groupOf(i) === groupOf(S.active) && !shut()) { // another stop of the open trip: same window
+    finish(); mark(i); refit(); flyTo(i, 500);
+    return;
+  }
   const fresh = S.free || i !== S.active, old = fresh ? snap() : null, back = turnBack(i);
   if (fresh) mark(i);
   if (fresh && !back) unfold(old);
@@ -55,15 +60,8 @@ function release(stay = false) {
   redraw();
 }
 
-/** Goes close enough to see a country's places. */
-function enter(c: Country) {
-  cancel();
-  if (S.busy || S.inBook) return;
-  if (!S.free && countryOf(S.active) !== c) release(true);
-  S.over = false;
-  unroll(c);
-  glide(c.at, c.zoom, 800);
-}
+/** Opens a whole trip, from its one pin or its row. */
+const enter = (g: Group) => pick(!S.free && g.stops.includes(S.active) ? S.active : g.stops[0]);
 
 async function openTrip(i: number, from: HTMLElement) {
   if (S.busy || S.inBook) return;
@@ -73,8 +71,8 @@ async function openTrip(i: number, from: HTMLElement) {
   const book = import('./book/book.ts');
   try {
     await Promise.all([book, new Promise<void>((done) => flyTo(i, 550, true, done))]);
-    (await book).openBook(i, PLACES[i].x, PLACES[i].y, () => {
-      fill(() => openTrip(i, $('go'))); refit(); // photos may have been added
+    (await book).openBook(groupOf(i).trip, PLACES[i].x, PLACES[i].y, () => {
+      show(); refit(); // photos may have been added
       flyTo(i, 800, false, () => { S.busy = false; });
       (from.isConnected ? from : $('go')).focus({ preventScroll: true });
     });
@@ -99,7 +97,7 @@ function seat() {
 
 /** On a phone: the room over whatever sits along the bottom. */
 function above(): Seat {
-  const h = Math.max(140, S.H - (S.adding ? $('new').offsetHeight + 96 : 266));
+  const h = Math.max(140, S.H - (S.adding ? $('new').offsetHeight + 96 : 304));
   return [S.W / 2, 72 + h / 2, Math.min(S.W * 0.42, h / 2)];
 }
 /** Moves the globe out from under the card, or back. */
@@ -190,13 +188,13 @@ onWake(() => { frame ||= requestAnimationFrame(tick); });
 /* ---------- input ---------- */
 
 const pins = () => buildPins(
-  (p) => { if (p.trip < 0) enter(p.country); else if (S.free || p.trip !== S.active) pick(p.trip); else openTrip(p.trip, p.el); },
-  (p) => { if (p.trip >= 0) pick(p.trip); },
+  (p) => { if (p.stop < 0) enter(p.group); else if (S.free || p.stop !== S.active) pick(p.stop); else openTrip(p.stop, p.el); },
+  (p) => { if (p.stop >= 0) pick(p.stop); else enter(p.group); },
 );
 pins();
 listen(
   (i) => { if (small()) roll(true); pick(i); },
-  (c) => { if (narrow()) unroll(c); else enter(c); },
+  (g) => { if (small()) roll(true); enter(g); },
 );
 
 const onMap = (e: Event) => e.target === home || e.target === globe;
@@ -252,7 +250,7 @@ home.addEventListener('wheel', (e) => {
 home.addEventListener('dblclick', (e) => { if (onMap(e) && !S.busy && !S.adding) zoomAt(2, e.clientX, e.clientY); });
 
 // with a trip open and in sight, zoom in on it rather than on the middle of the view
-$('zin').onclick = () => { if (!S.busy) zoomBy(2, draft.at ?? (!S.free && PLACES[S.active].up ? TRIPS[S.active].at : undefined)); };
+$('zin').onclick = () => { if (!S.busy) zoomBy(2, draft.at ?? (!S.free && PLACES[S.active].up ? STOPS[S.active].at : undefined)); };
 zoomOut.onclick = () => { if (!S.busy) zoomBy(0.5); };
 $('mini').onclick = (e) => { if (!S.busy) glide(overviewAt(e), S.zoom, 900); };
 $('fold').onclick = $('bar').ondblclick = () => release();
@@ -262,8 +260,8 @@ addEventListener('keydown', (e) => {
   if (S.adding) { if (e.key === 'Escape') cancel(); return; }
   if (e.key === 'Escape') { if (S.free && S.zoom > 1.02) glide(centre(), 1, 900); else release(); return; }
   const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-  if (!d || !TRIPS.length) return;
-  const held = rowHasFocus(), n = TRIPS.length;
+  if (!d || !STOPS.length) return;
+  const held = rowHasFocus(), n = STOPS.length;
   pick(S.active < 0 ? (d > 0 ? 0 : n - 1) : (S.active + d + n) % n);
   if (held) focusRow(S.active);
 });
@@ -286,26 +284,34 @@ $('plus').onclick = () => {
   if (S.zoom > 1.02) glide(centre(), 1, 600);
   redraw();
 };
+/** Opens a trip's card again, to add stops or change anything else. */
+function edit(t: Trip) {
+  if (S.busy || S.inBook || S.adding || !world) return;
+  release(true); if (small()) roll(true); begin(t);
+  redraw();
+}
 setup({
   lift,
   look: (at, zoom) => glide(at, zoom, 800),
-  spot(at, country) {
-    renderer.light(country);
-    const p = view.to(at);
-    // come closer the first time; after that only if the pin is near the edge, so small corrections stay put
-    if (S.zoom < 2.4 || p.z < 0.75) glide(at, Math.max(S.zoom, 3), 700); else renderer.unfocus();
+  spot(stops, moved) {
+    renderer.light(draft.country);
+    const at = stops.at(-1)!.at, p = view.to(at);
+    // come closer the first time; after that a pin that only moved leaves the view alone, unless it is near the edge
+    if (moved && p.z > 0.75) renderer.unfocus();
+    else if (stops.length > 1) { const f = fit(stops.map((s) => s.at)); glide(f.at, Math.min(f.zoom, 7), 700); }
+    else glide(at, Math.max(S.zoom, 3), 700);
     redraw();
   },
-  save(t) {
+  save(t, old) {
     finish();
-    const when = (x: { when: string }) => Date.parse(`1 ${x.when}`), known = COUNTRIES.some((c) => c.name === t.country);
-    const at = TRIPS.filter((x) => when(x) <= when(t)).length; // the list runs oldest to newest
-    TRIPS.splice(at, 0, t);
+    const when = (x: { when: string }) => Date.parse(`1 ${x.when}`), before = visited().join();
+    if (old) TRIPS.splice(TRIPS.indexOf(old), 1);
+    TRIPS.splice(TRIPS.filter((x) => when(x) <= when(t)).length, 0, t); // the list runs oldest to newest
     S.active = -1; S.free = true;
     sort(); write(); pins(); arrange();
-    if (!known) { renderer.load(world!, COUNTRIES.map((c) => c.name)); flatten(world!); }
+    if (visited().join() !== before) { renderer.load(world!, visited()); flatten(world!); }
     renderer.unfocus();
-    pick(at);
+    pick(STOPS.indexOf(t.stops[0]));
   },
   close() {
     $('plus').focus({ preventScroll: true });
@@ -317,7 +323,7 @@ export async function load() {
   const r = await fetch(worldUrl);
   if (!r.ok) throw new Error(`map: ${r.status}`);
   world = new World(await r.arrayBuffer());
-  renderer.load(world, COUNTRIES.map((c) => c.name));
+  renderer.load(world, visited());
   flatten(world);
   chart(world); ready(world);
   redraw();

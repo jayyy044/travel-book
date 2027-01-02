@@ -4,7 +4,7 @@ import '@fontsource/familjen-grotesk/600.css';
 import '@fontsource/familjen-grotesk/700.css';
 import '@fontsource/reenie-beanie/400.css';
 import './book.css';
-import { PEOPLE, TRIPS, type Photo, type Trip } from '../data/trips.ts';
+import { PEOPLE, title, TRIPS, type Photo, type Trip } from '../data/trips.ts';
 import { shrink } from '../photo.ts';
 import { $, calm, esc, narrow } from '../dom.ts';
 import { S } from '../state.ts';
@@ -51,10 +51,13 @@ const hand = (s: string, x: number, y: number, w: number, tilt: number) => `<p c
 const postmark = (s: string) => `<svg class="mark" viewBox="0 0 120 80" fill="none" stroke="#1c1a3d" stroke-width="2.4" aria-hidden="true"><circle cx="40" cy="40" r="34"/><circle cx="40" cy="40" r="23"/><path d="M76 26q8-6 16 0t16 0 12 0M78 38q8-6 16 0t16 0 10 0M76 50q8-6 16 0t16 0 12 0"/><text x="40" y="44" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1c1a3d" stroke="none" font-family="Familjen Grotesk,sans-serif">${esc(s)}</text></svg>`;
 
 function build() {
-  const t = trip;
+  const t = trip, one = t.stops.length === 1, name = one ? t.stops[0].name : title(t), head = one ? `${name}, ${t.stops[0].country}` : name;
+  const all = t.stops.map((s) => s.name); let fit = all.length;
+  while (fit > 1 && all.slice(0, fit).join(', ').length > 44) fit--; // as many as the page has room for
+  const route = one ? '' : all.slice(0, fit).join(', ') + (fit < all.length ? `, ${all.length - fit} more` : '');
   const pages = [
-    `<div class="plate">${plain(3)}</div><h2>${esc(t.name)}</h2>`,
-    `<h2${`${t.name} ${t.country}`.split(' ').some((w) => w.length > 10) ? ' class="long"' : ''}>${esc(t.name)}, ${esc(t.country)}</h2>${hand(t.when, 8, 42, 55, -2)}${photos.length ? `<div class="stamp">${plain(6)}</div>` : ''}${postmark(t.stamp)}${picture(0, 12, 56, 72, 1.28, -2.5)}`,
+    `<div class="plate">${plain(3)}</div><h2>${esc(name)}</h2>`,
+    `<h2${(!one && head.length > 12) || head.split(' ').some((w) => w.length > 10) ? ' class="long"' : ''}>${esc(head)}</h2>${hand(t.when, 8, route ? 33 : 42, 42, -2)}${hand(route, 8, 40, 42, -2)}${photos.length ? `<div class="stamp">${plain(6)}</div>` : ''}${postmark(t.stamp)}${picture(0, 12, 56, 72, 1.28, -2.5)}`,
     picture(1, 5, 7, 54, 1.3, -3) + picture(2, 48, 61, 46, 1, 3) + picture(3, 5, 76, 44, 1.25, -2) + hand(t.side, 65, 13, 30, 4),
     picture(4, 7, 7, 60, 1, 2) + hand(t.note, 71, 20, 25, -3) + picture(5, 34, 80, 58, 1.5, -3),
     `${picture(6, 28, 7, 64, 1.4, 2.5)}${picture(7, 7, 65, 54, 1.02, -3)}<div class="ticket"><b>${esc(t.ticket[0])}</b>${esc(t.ticket[1])}<br>${esc(t.ticket[2])}</div>`,
@@ -123,15 +126,15 @@ function dim() {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, calm ? 0 : ms));
 
 /** Opens a trip's scrapbook out of a point on screen. `done` runs once it has closed again. */
-export async function openBook(i: number, x: number, y: number, done: () => void) {
-  trip = TRIPS[i]; only = null; closed = done;
+export async function openBook(t: Trip, x: number, y: number, done: () => void) {
+  trip = t; only = null; closed = done;
   const samples = TRIPS.filter((t) => t.photos.length); // counted alone, so adding a place does not redraw their pictures
   // sample pictures are drawn now and dropped on closing
   photos = [...trip.photos.map(([kind, lit, caption, by, people], j) => ({ src: scene(kind, lit, people, (samples.length - 1 - samples.indexOf(trip)) * 10 + j + 1), caption, who: by })), ...trip.added];
   page = 0; build();
   for (const k of ['bg', 'cover', 'paper', 'tape'] as const) book.style.setProperty(`--${k}`, trip[k]);
   book.style.setProperty('--ox', `${x}px`); book.style.setProperty('--oy', `${y}px`);
-  book.ariaLabel = `${trip.name} scrapbook`;
+  book.ariaLabel = `${title(trip)} scrapbook`;
   book.hidden = false;
   turnTo(0, true);
   void book.offsetWidth; book.classList.add('open');

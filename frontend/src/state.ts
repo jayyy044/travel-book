@@ -1,3 +1,4 @@
+import type { Trip } from './data/trips.ts';
 import { Turn } from './globe/geo.ts';
 
 /** Everything that changes while the page runs. */
@@ -19,6 +20,8 @@ export const S = {
   busy: false, inBook: false,
   /** A new place is being added. */
   adding: false,
+  /** The trip being changed, if it is not a new one. */
+  editing: null as Trip | null,
 };
 
 export const view = new Turn();

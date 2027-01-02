@@ -5,6 +5,42 @@ Athens|Greece|23.73|37.98
 Auckland|New Zealand|174.76|-36.85
 Austin|United States of America|-97.74|30.27
 Bali|Indonesia|115.19|-8.41
+Tokyo|Japan|139.69|35.69
+Kyoto|Japan|135.77|35.01
+Osaka|Japan|135.5|34.69
+Hiroshima|Japan|132.46|34.39
+Lisbon|Portugal|-9.14|38.72
+Porto|Portugal|-8.61|41.15
+Oaxaca|Mexico|-96.72|17.07
+Cape Town|South Africa|18.42|-33.92
+Lofoten|Norway|14.2|68.2
+Patagonia|Argentina|-72.89|-49.33
+Singapore|Singapore|103.82|1.35
+Hong Kong|Hong Kong|114.17|22.32
+Las Vegas|United States of America|-115.14|36.17
+San Diego|United States of America|-117.16|32.72
+Orlando|United States of America|-81.38|28.54
+Washington|United States of America|-77.04|38.91
+Santorini|Greece|25.43|36.39
+Zermatt|Switzerland|7.75|46.02
+Maldives|Maldives|73.51|4.18
+Cebu|Philippines|123.89|10.32
+Boracay|Philippines|121.92|11.97
+Da Nang|Vietnam|108.22|16.05
+Doha|Qatar|51.53|25.29
+Riyadh|Saudi Arabia|46.68|24.71
+Abu Dhabi|United Arab Emirates|54.38|24.45
+Ibiza|Spain|1.43|38.91
+Mallorca|Spain|2.65|39.57
+Amalfi|Italy|14.6|40.63
+Tallinn|Estonia|24.75|59.44
+Riga|Latvia|24.11|56.95
+Bruges|Belgium|3.22|51.21
+Manchester|United Kingdom|-2.24|53.48
+Galway|Ireland|-9.05|53.27
+Brisbane|Australia|153.03|-27.47
+Cairns|Australia|145.77|-16.92
+Perth|Australia|115.86|-31.95
 Bangkok|Thailand|100.5|13.76
 Barcelona|Spain|2.17|41.39
 Beijing|China|116.4|39.9
@@ -20,6 +56,13 @@ Cairo|Egypt|31.24|30.04
 Cancún|Mexico|-86.85|21.16
 Cartagena|Colombia|-75.51|10.39
 Chiang Mai|Thailand|98.98|18.79
+Phuket|Thailand|98.39|7.88
+Krabi|Thailand|98.91|8.09
+Phi Phi Islands|Thailand|98.77|7.74
+Koh Samui|Thailand|100.01|9.51
+Koh Tao|Thailand|99.84|10.1
+Pai|Thailand|98.44|19.36
+Ayutthaya|Thailand|100.57|14.35
 Chicago|United States of America|-87.63|41.88
 Colombo|Sri Lanka|79.86|6.93
 Copenhagen|Denmark|12.57|55.68
