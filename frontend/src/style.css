@@ -39,7 +39,7 @@ h1, h2, p { margin: 0; }
 .pin i { position: absolute; inset: 0.25rem 0.5625rem 0.375rem; background: var(--mark) center/100% 100% no-repeat; }
 .pin.on i { inset: -0.75rem 0.1562rem 0.3125rem; }
 .pin span { max-width: 13.875rem; padding: 0.375rem; margin: 0 -0.375rem; overflow: hidden; text-overflow: ellipsis; position: absolute; left: 2.375rem; top: 1.0625rem; transform: translateY(-50%); font: 400 1.4375rem/1 var(--pixel); white-space: nowrap; -webkit-text-stroke: 5px var(--paper); paint-order: stroke fill; }
-.sea { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; font: italic 400 clamp(1rem, 1.5vw, 1.5625rem)/1.1 Newsreader, Georgia, serif; letter-spacing: .06em; color: #fff; text-align: center; text-shadow: 0 0 4px #2947d1, 0 0 4px #2947d1, 0 0 8px #2947d1, 0 0 8px #2947d1; }
+.sea { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; font: italic 400 clamp(1rem, 1.5vw, 1.5625rem)/1.1 Newsreader, Georgia, serif; letter-spacing: .06em; color: #fff; text-align: center; text-shadow: 0 0 4px #2c7085, 0 0 4px #2c7085, 0 0 8px #2c7085; }
 
 /* windows */
 .panel { --px: clamp(272px, 21.2vw + 9px, 20rem); position: absolute; right: var(--gut); top: 2.75rem; width: calc(var(--px) + 4px); background: var(--paper); border: 2px solid var(--navy); box-shadow: 5px 5px 0 #2947d1; cursor: auto; touch-action: auto; }
@@ -110,7 +110,7 @@ h1, h2, p { margin: 0; }
 #desk { position: absolute; left: var(--gut); top: 2.75rem; width: 12.75rem; z-index: 65; font-size: 0.875rem; line-height: 1.3; cursor: auto; }
 #desk section { border: 2px solid var(--navy); background: var(--paper); margin-bottom: 0.875rem; }
 #desk h2 { font: 400 1.1875rem/1.625rem var(--pixel); text-align: center; border-bottom: 2px solid var(--navy); }
-#mini { display: block; width: 12.5rem; height: 6.25rem; image-rendering: pixelated; cursor: crosshair; }
+#mini { display: block; width: 12.5rem; height: 5rem; image-rendering: pixelated; cursor: crosshair; }
 #desk dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 0.625rem; margin: 0; padding: 0.4375rem 0.625rem 0.375rem; font-variant-numeric: tabular-nums; }
 #desk dd { margin: 0; text-align: right; font-weight: 600; white-space: nowrap; }
 #zoom { position: absolute; left: var(--gut); bottom: 4.25rem; z-index: 65; display: grid; border: 2px solid var(--navy); background: var(--paper); }

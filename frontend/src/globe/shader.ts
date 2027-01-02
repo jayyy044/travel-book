@@ -1,7 +1,7 @@
 export const VERTEX = `#version 300 es
 void main(){vec2 p=vec2(gl_VertexID==1?3:-1,gl_VertexID==2?3:-1);gl_Position=vec4(p,0,1);}`;
 
-// Three inks on white, multiplied like a real overprint, with a ring of degree ticks around the edge.
+// A pale sea with darker dots, and white land shaded with the same dots; visited countries are pale pink, the chosen one is wisteria, with a ring of degree ticks around the edge.
 // map, near: red = land, green = coast and borders, blue = visited. chosen: the selected country.
 // In `near`, blue is half for visited and full for selected, so one sheet does both jobs.
 export const FRAGMENT = `#version 300 es
@@ -12,7 +12,7 @@ uniform vec3 nearAt;
 uniform sampler2D map, chosen, near;
 out vec4 o;
 const vec3 L=normalize(vec3(-.5,.62,.62));
-const vec3 BLUE=vec3(.161,.278,.820), PAPER=vec3(.961,.969,.957), YELLOW=vec3(1.,.824,.122), PINK=vec3(1.,.329,.439), NAVY=vec3(.082,.141,.431);
+const vec3 SEA=vec3(.415,.690,.750), WAVE=vec3(.220,.515,.610), PAPER=vec3(.961,.969,.957), BEEN=vec3(.965,.839,.851), BEEN_DOT=vec3(.902,.682,.706), CHOSEN=vec3(.788,.627,.863), NAVY=vec3(.082,.141,.431);
 float dots(float k){
   vec2 q=mat2(.966,.259,-.259,.966)*gl_FragCoord.xy/(4.6*ink*dpr);
   float d=length(fract(q)-.5),r=sqrt(k/3.14159)*1.08;
@@ -38,20 +38,22 @@ void main(){
   float lodA=max(lod-log2(size/float(textureSize(chosen,0).x)),0.);
   vec3 m=textureLod(map,uv,lod).rgb;
   float now=textureLod(chosen,uv,lodA).r*lit_;
-  float yellow=textureLod(map,uv+vec2(.0007,.0009),lod).b; // yellow plate sits a hair off
+  float been_=textureLod(map,uv+vec2(.0007,.0009),lod).b; // the pink plate sits a hair off
   if(nearOn>0.){
     vec2 nq=vec2(fract(uv.x-nearAt.x)*360.,(uv.y-nearAt.y)*180.)/nearAt.z;
     if(all(greaterThan(nq,vec2(.01)))&&all(lessThan(nq,vec2(.99)))){
       vec3 n=textureLod(near,nq,0.).rgb;
       float been=min(n.b*2.,1.);
       now=mix(now,smoothstep(.6,.9,n.b)*lit_,nearOn);
-      yellow=mix(yellow,been,nearOn);
+      been_=mix(been_,been,nearOn);
       m=mix(m,vec3(n.rg,been),nearOn);
     }
   }
   float shade=1.-max(dot(v,L),0.);
   float tone=mix(mix(.50,.97,smoothstep(.05,.95,shade)),max(0.,shade-.42)*.95,m.r)*(1.-.6*m.b);
-  vec3 s=PAPER*mix(vec3(1),BLUE/PAPER,dots(tone))*mix(vec3(1),YELLOW,yellow)*mix(vec3(1),PINK,now);
+  float k=dots(tone);
+  vec3 s=mix(mix(mix(SEA,PAPER,m.r),WAVE,k),mix(BEEN,BEEN_DOT,k),been_);
+  s=mix(s,CHOSEN,now);
   float deg=lat*57.29578,w=max(fwidth(deg),.0001);
   float l=lon*57.29578/15.,lw=max(min(fwidth(l),fwidth(fract(l/24.+.5)*24.)),.0001);
   float lines=max(grid(deg/15.,w/15.),grid(l,lw))*step(abs(deg),75.);

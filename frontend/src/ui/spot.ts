@@ -4,7 +4,7 @@ import type { World } from '../globe/world.ts';
 import { S } from '../state.ts';
 
 const W = 72, H = 48;
-const SEA = [41, 71, 209], FOAM = [150, 165, 232], LAND = [245, 247, 244], HERE = [245, 69, 13], INK = [21, 36, 110];
+const SEA = [61, 138, 161], FOAM = [106, 176, 191], LAND = [245, 247, 244], HERE = [245, 69, 13], CHOSEN = [201, 160, 220], INK = [21, 36, 110];
 let world: World | null = null;
 export const chart = (w: World) => { world = w; drawSpot(); };
 
@@ -32,7 +32,7 @@ export function drawSpot() {
     const edge = me && ((cx && kind[k - 1] < me) || (cx < W - 1 && kind[k + 1] < me) || (cy && kind[k - W] < me) || (cy < H - 1 && kind[k + W] < me));
     const hair = (cx === X || cy === Y) && near > 4 && near % 3;
     const c = near < 2 ? HERE : near === 2 ? LAND : near === 3 || hair || edge ? INK
-      : me === 2 ? HERE : me ? LAND : cx % 2 && cy % 2 ? FOAM : SEA;
+      : me === 2 ? CHOSEN : me ? LAND : cx % 2 && cy % 2 ? FOAM : SEA;
     d.set([...c, 255], k * 4);
   }
   x.putImageData(px, 0, 0);
